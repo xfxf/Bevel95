@@ -4,14 +4,20 @@ use crate::{
     bar::{self, with_app},
     desktop, popup, start_menu, window_list,
 };
+use bevel_core::warp::trays::{Edit, Pin, Preferences};
 use bevel_core::{
     bar_menu::BarCommand as B,
     desktop::DesktopCommand as D,
     paint::MenuEntry,
     theme::{self, Shell},
-    warp::{Center, OBJECTS, TRAYS, Tool},
+    warp::{Center, OBJECTS, Tool},
 };
+use std::sync::{Arc, Mutex};
 use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
+
+fn schemes() -> Panel {
+    menu::schemes(with_app(|a| (a.era, a.bar_style)).unwrap_or((theme::Era::Win2000, theme::BarStyle::Warp4)))
+}
 
 pub use bevel_core::warp::menu::{self, Command, Panel, launcher};
 pub fn active() -> bool {
@@ -19,7 +25,7 @@ pub fn active() -> bool {
 }
 
 fn trays() -> Panel {
-    let tray = with_app(|a| a.center.tray).unwrap_or_default();
+    let tray = with_app(|a| a.center.prefs.selected).unwrap_or_default();
     let mut custom = Panel::default();
     with_app(|a| {
         for link in &a.ql.shortcuts {
@@ -36,13 +42,7 @@ fn trays() -> Panel {
 
 fn settings() -> Panel {
     let mut p = Panel::default();
-    let mut themes = Panel::default();
-    let current = with_app(|a| (a.era, a.bar_style));
-    for (i, &(era, style)) in theme::LOOKS.iter().enumerate() {
-        themes.add(theme::look_title(era, style), Command::Theme(i));
-        themes.check(current == Some((era, style)));
-    }
-    p.add("&Theme", Command::Child(themes));
+    p.add("Scheme &Palette", Command::Child(schemes()));
     p.bar("&Settings...", B::Settings);
     p.bar("&About Bevel95...", B::About);
     p.sep();
@@ -100,6 +100,14 @@ pub fn context(hwnd: HWND, x: i32, y: i32, ticket: Option<u32>) {
             settings(),
         );
     }
+    if ticket.is_none() {
+        p.add("Scheme &Palette", Command::Child(schemes()));
+    } else if let Some(ticket) = ticket {
+        let pins = desktop::targets_of(ticket).into_iter().filter_map(|t| Pin::file(t.id)).collect::<Vec<_>>();
+        if !pins.is_empty() {
+            p.add("Add to WarpCenter", Command::Edit(Edit::Add(pins, usize::MAX)));
+        }
+    }
     show(hwnd, p, x, y, false);
 }
 
@@ -122,6 +130,19 @@ pub fn open(hwnd: HWND, t: Tool) {
 fn launch(hwnd: HWND, t: Tool, x: i32, y: i32) {
     use Tool::*;
     let command = match t {
+        Slot(i) => {
+            let Some(pin) = with_app(|a| a.center.pins().get(i).cloned()).flatten() else { return };
+            return match pin {
+                Pin::Builtin(t) => launch(hwnd, t, x, y),
+                Pin::File(path) => window_list::launch(&path),
+            };
+        }
+        More => {
+            if let Some(p) = with_app(|a| menu::pin_list(&a.center)) {
+                show(hwnd, p, x, y, false);
+            }
+            return;
+        }
         Menu => return show(hwnd, launcher(), x, y, true),
         Windows => return show(hwnd, windows(), x, y, false),
         Tray => return show(hwnd, trays(), x, y, false),
@@ -185,10 +206,7 @@ pub fn object(hwnd: HWND, id: &str) -> bool {
 }
 
 pub fn select(i: usize) {
-    if i < TRAYS.len() {
-        with_app(|a| a.center.tray = i);
-        bar::repaint();
-    }
+    change(Edit::Select(i));
 }
 
 pub fn pointer(hwnd: HWND, msg: u32, x: i32, y: i32) -> bool {
@@ -198,7 +216,7 @@ pub fn pointer(hwnd: HWND, msg: u32, x: i32, y: i32) -> bool {
         }
         let s = a.bar_scale();
         let width = s.old_cover(a.monitor.right - a.monitor.left);
-        let center = Center::new(width, a.tray_keys.len(), a.center.tray);
+        let center = Center::new(width, a.tray_keys.len(), a.groups.len(), &a.center.prefs);
         let (x, y) = (s.old(x), s.old(y));
         let hit = center.hit(x, y);
         let at = a.on_screen(bevel_core::fb::Rect::new(
@@ -207,7 +225,8 @@ pub fn pointer(hwnd: HWND, msg: u32, x: i32, y: i32) -> bool {
             1,
             22,
         ));
-        let inside = center.layout.tray.iter().any(|r| r.contains(x, y));
+        let inside = a.layout.as_ref().is_some_and(|l| l.tray.iter().chain(&l.tasks).any(|r| r.contains(x, y)))
+            || a.task_pressed();
         Some((hit, at, a.center.pressed, inside))
     })
     .flatten() else {
@@ -238,21 +257,24 @@ pub fn pointer(hwnd: HWND, msg: u32, x: i32, y: i32) -> bool {
                 unsafe {
                     windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
                 }
-                if let Some(t) = hit.filter(|_| hit == pressed) {
+                if let (Some(Tool::Slot(from)), Some(Tool::Slot(to))) = (pressed, hit)
+                    && from != to
+                {
+                    change(Edit::Move(from, to));
+                } else if let Some(t) = hit.filter(|_| hit == pressed) {
                     launch(hwnd, t, at.x, at.bottom());
                 }
             }
             bar::repaint();
         }
         WM_RBUTTONUP => {
-            let mut p = Panel::default();
-            if let Some(t) = hit {
-                p.add("&Open", Command::Tool(t));
-                p.sep();
-            }
+            let Some(mut p) = with_app(|a| menu::configure(&a.center, hit)) else {
+                return false;
+            };
             p.add("&Trays", Command::Child(trays()));
             p.add("&Window List", Command::Child(windows()));
-            p.bar("&Properties...", B::Properties);
+            p.add("Scheme &Palette", Command::Child(schemes()));
+            p.bar("&Properties...", B::Settings);
             p.add("&Bevel95", Command::Child(settings()));
             show(hwnd, p, at.x, at.bottom(), false);
         }
@@ -292,4 +314,168 @@ pub fn disk() -> Option<bevel_core::warp::Disk> {
         free_mb: free >> 20,
         total_mb: total >> 20,
     })
+}
+
+fn path() -> std::path::PathBuf {
+    crate::log::data_dir().join("warpcenter.txt")
+}
+
+// The bar owns the configuration. File dialogs and shell icon resolution run
+// away from that thread and never hold its application borrow.
+enum Ready {
+    File(usize, String),
+    Pictures(Vec<(String, bevel_core::fb::Icon)>),
+}
+static READY: Mutex<Vec<Ready>> = Mutex::new(Vec::new());
+
+fn request_icons(state: &bevel_core::warp::State) {
+    let paths = state
+        .pins()
+        .iter()
+        .filter_map(|pin| match pin {
+            Pin::File(path) if !state.pictures.contains_key(path) => Some(path.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    if paths.is_empty() {
+        return;
+    }
+    let _ = bevel_winkit::worker::spawn("WarpCenter icons", move || {
+        let icons = paths
+            .into_iter()
+            .filter_map(|p| start_menu::file_icon(theme::Era::Win2000, &p).map(|icon| (p, icon)))
+            .collect();
+        if let Ok(mut q) = READY.lock() {
+            q.push(Ready::Pictures(icons));
+        }
+    });
+}
+
+pub fn start(bar: HWND) {
+    bevel_winkit::dragdrop::init();
+    bevel_winkit::dragdrop::register(bar, drop_on_bar);
+    let loaded = bevel_winkit::state_file::load_at_most(&path(), 16 * 1024 * 1024);
+    if let Some(p) = loaded.text().as_deref().and_then(Preferences::decode) {
+        with_app(|a| {
+            a.center.prefs = Arc::new(p);
+            request_icons(&a.center);
+        });
+        bar::repaint();
+    }
+}
+
+pub fn browse() {
+    let Some((tray, over)) = with_app(|a| (a.center.prefs.selected, a.monitor)) else {
+        return;
+    };
+    let _ = bevel_winkit::worker::spawn("WarpCenter file", move || {
+        let ask = bevel_winkit::file_window::Ask {
+            title: "Add to WarpCenter".into(),
+            kinds: vec![("Programs and shortcuts".into(), "*.exe;*.lnk".into()), ("All files".into(), "*.*".into())],
+            name: String::new(),
+            extension: None,
+            folder: None,
+            over,
+        };
+        if let Some(path) = bevel_winkit::file_window::open(&ask)
+            && let Ok(mut q) = READY.lock()
+        {
+            q.push(Ready::File(tray, path));
+        }
+    });
+}
+
+pub fn poll() {
+    let batch = READY.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
+    for msg in batch {
+        match msg {
+            Ready::File(i, path) => {
+                if let Some(pin) = Pin::file(path) {
+                    update(|p| {
+                        let old = p.selected;
+                        p.selected = i;
+                        let changed = p.apply(Edit::Add(vec![pin], usize::MAX));
+                        p.selected = old;
+                        changed
+                    });
+                }
+            }
+            Ready::Pictures(icons) => {
+                with_app(|a| {
+                    let pics = Arc::make_mut(&mut a.center.pictures);
+                    pics.extend(icons);
+                });
+                bar::repaint();
+            }
+        }
+    }
+}
+
+pub fn change(edit: Edit) -> bool {
+    update(|p| p.apply(edit))
+}
+
+fn update(f: impl FnOnce(&mut Preferences) -> bool) -> bool {
+    let Some(mut p) = with_app(|a| a.center.prefs.as_ref().clone()) else {
+        return false;
+    };
+    if !f(&mut p) {
+        return false;
+    }
+    if let Err(e) = bevel_winkit::state_file::save(&path(), &p.encode()) {
+        crate::log::log(&format!("WarpCenter could not save tray settings ({e})"));
+        return false;
+    }
+    with_app(|a| {
+        a.center.prefs = Arc::new(p);
+        a.center.pressed = None;
+        let pins = &a.center.prefs.pins;
+        Arc::make_mut(&mut a.center.pictures)
+            .retain(|path, _| pins.iter().flatten().any(|pin| matches!(pin,Pin::File(s) if s==path)));
+        request_icons(&a.center);
+    });
+    bar::repaint();
+    true
+}
+
+fn drop_on_bar(
+    _: HWND,
+    phase: bevel_winkit::dragdrop::Phase,
+    over: &bevel_winkit::dragdrop::Over,
+) -> Option<bevel_core::drag::Effect> {
+    use bevel_core::drag::Effect;
+    use bevel_winkit::dragdrop::Phase;
+    if !active() || phase == Phase::Leave || !over.offers().link {
+        return None;
+    }
+    let slot = with_app(|a| {
+        let scale = a.bar_scale();
+        let layout = a.layout.as_ref()?;
+        let (x, y) = (scale.old(over.x), scale.old(over.y));
+        if !layout.well.contains(x, y) || layout.tray.iter().chain(&layout.tasks).any(|r| r.contains(x, y)) {
+            return None;
+        }
+        let mut pos = 0;
+        for (tool, r) in Center::new(
+            scale.old_cover(a.monitor.right - a.monitor.left),
+            a.tray_keys.len(),
+            a.groups.len(),
+            &a.center.prefs,
+        )
+        .tools
+        {
+            if matches!(tool, Tool::Slot(_)) && x >= r.x + r.w / 2 {
+                pos += 1;
+            }
+        }
+        Some(pos)
+    })
+    .flatten()?;
+    if phase == Phase::Drop {
+        let pins = over.files.iter().cloned().filter_map(Pin::file).collect();
+        if !change(Edit::Add(pins, slot)) {
+            return None;
+        }
+    }
+    Some(Effect::Link)
 }

@@ -28,6 +28,8 @@ use crate::text::Fonts;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     Menu,
+    Slot(usize),
+    More,
     Windows,
     Lock,
     Find,
@@ -76,15 +78,18 @@ pub struct Center {
 }
 
 impl Center {
-    pub fn new(width: i32, notifications: usize, tray: usize) -> Self {
+    pub fn new(width: i32, notifications: usize, task_count: usize, p: &Preferences) -> Self {
+        let shown = |t| !p.hidden.contains(&t);
         let mut tools = vec![];
         let start = Rect::new(1, 1, 40, 21);
-        let mut x = 42;
         tools.push((Tool::Menu, start));
-        let clock = Rect::new(width - if width >= 310 { 91 } else { 0 }, 1, if width >= 310 { 91 } else { 0 }, 21);
-        let end = clock.x - 23;
+        let mut x = 42;
+        let cw = if width >= 310 && shown(Tool::Clock) { 91 } else { 0 };
+        let clock = Rect::new(width - cw, 1, cw, 21);
+        let help = shown(Tool::Help) && clock.x >= 90;
+        let end = clock.x - if help { 23 } else { 0 };
         let mut add = |tool, w, gap| {
-            if x + w <= end {
+            if shown(tool) && x + w + gap <= end {
                 tools.push((tool, Rect::new(x, 1, w, 21)));
                 x += w + gap;
             }
@@ -98,26 +103,45 @@ impl Center {
         add(Tool::Tray, 22, 1);
         let well = Rect::new(x, 1, (end - 1 - x).max(0), 21);
         x += 1;
-        for &tool in TRAYS[tray % TRAYS.len()].1 {
-            if x + 22 >= well.right() {
-                break;
-            }
+        let pins = &p.pins[p.selected];
+        let available = (well.w - 2).max(0);
+        let list = p.buttons != Buttons::Off && task_count != 0;
+        let pin_min = if pins.is_empty() { 0 } else { 23 };
+        let task_min = if list { (available / 3).clamp(23, 120) } else { 0 };
+        let count = notifications.min(((available - pin_min - task_min).max(0) / 19) as usize);
+        let icons = (1..=count).rev().map(|i| Rect::new(well.right() - 19 * i as i32, 3, 16, 16)).collect();
+        let limit = well.right() - 19 * count as i32 - 1;
+        let slots = ((limit - x - task_min).max(0) / 23) as usize;
+        for i in 0..pins.len().min(slots) {
+            let tool = if i + 1 == slots && pins.len() > slots { Tool::More } else { Tool::Slot(i) };
             tools.push((tool, Rect::new(x, 2, 22, 19)));
             x += 23;
         }
-        let count = notifications.min(((well.right() - x).max(0) / 19) as usize);
-        let icons = (1..=count).rev().map(|i| Rect::new(well.right() - 19 * i as i32, 3, 16, 16)).collect();
-        if end >= start.right() {
+        let mut tasks = vec![];
+        if list {
+            let room = (limit - x).max(0);
+            let min = if p.buttons == Buttons::Icons { 23 } else { 44 };
+            let visible = task_count.min((room / min) as usize);
+            if visible > 0 {
+                let max = if p.buttons == Buttons::Icons { 23 } else { p.width };
+                let stride = (room / visible as i32).min(max);
+                for _ in 0..visible {
+                    tasks.push(Rect::new(x, 2, stride - 1, 19));
+                    x += stride;
+                }
+            }
+        }
+        if help {
             tools.push((Tool::Help, Rect::new(end, 1, 22, 21)));
         }
-        if clock.w > 0 {
+        if cw > 0 {
             tools.push((Tool::Clock, clock));
         }
         Self {
             tools,
             layout: BarLayout {
                 start,
-                tasks: vec![],
+                tasks,
                 first_task: 0,
                 scroll: None,
                 well,
@@ -148,7 +172,7 @@ mod tests {
     fn center_keeps_its_commands_and_notifications_apart() {
         for width in [96, 240, 320, 640, 1280] {
             for tray in 0..TRAYS.len() {
-                let c = Center::new(width, 12, tray);
+                let c = Center::new(width, 12, 0, &Preferences { selected: tray, ..Default::default() });
                 for &(t, r) in &c.tools {
                     assert_eq!(c.hit(r.x + 1, r.y + 1), Some(t));
                     assert!(r.right() <= width);
@@ -164,6 +188,9 @@ mod tests {
 use crate::text::Font;
 use std::sync::LazyLock;
 pub mod menu;
+pub mod trays;
+use std::sync::Arc;
+use trays::{Buttons, Pin, Preferences};
 
 const BLACK: u32 = rgb(0);
 const WHITE: u32 = rgb(0xffffff);
@@ -287,12 +314,57 @@ pub fn ground(w: i32, h: i32) -> Framebuffer {
     f
 }
 
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Debug)]
 pub struct State {
-    pub tray: usize,
+    pub prefs: Arc<Preferences>,
+    pub pictures: Arc<std::collections::HashMap<String, Icon>>,
     pub pressed: Option<Tool>,
     pub disk: Option<Disk>,
 }
+impl Default for State {
+    fn default() -> Self {
+        static DEFAULT: LazyLock<Arc<Preferences>> = LazyLock::new(Arc::default);
+        Self { prefs: DEFAULT.clone(), pictures: Default::default(), pressed: None, disk: None }
+    }
+}
+impl State {
+    pub fn pins(&self) -> &[Pin] {
+        &self.prefs.pins[self.prefs.selected]
+    }
+    pub fn picture(&self, pin: &Pin) -> Icon {
+        use Tool::*;
+        let t = match pin {
+            Pin::File(path) => {
+                return self
+                    .pictures
+                    .get(path)
+                    .cloned()
+                    .unwrap_or_else(|| crate::icons::program_group(THEME.era))
+                    .square(16);
+            }
+            Pin::Builtin(t) => *t,
+        };
+        if let Some(i) = TRAYS[0].1.iter().position(|&action| action == t) {
+            return SPRITES[29 + i].clone();
+        }
+        let file = match t {
+            Desktop => return object(System::MyComputer, false).square(16),
+            Windows => return SPRITES[23].clone(),
+            Shredder => return object(System::RecycleBin, false).square(16),
+            Editor => "notepad.exe",
+            Calculator => "calculator.exe",
+            Web => "explorer-web.exe",
+            Paint => "paint.exe",
+            _ => "mail.exe",
+        };
+        crate::programs::OWN_PROGRAMS
+            .iter()
+            .find(|p| p.file == file)
+            .map_or_else(|| crate::icons::program_group(THEME.era), |p| (p.icon)(THEME.era))
+            .square(16)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Disk {
     pub drive: char,
@@ -344,11 +416,11 @@ fn raised(f: &mut Framebuffer, r: Rect, down: bool) {
     f.set(r.right() - 1, r.y, l);
 }
 
-pub fn paint(f: &mut Framebuffer, _fonts: &Fonts, bar: &Bar, state: State) -> BarLayout {
-    let center = Center::new(f.width, bar.tray.len(), state.tray);
+pub fn paint(f: &mut Framebuffer, _fonts: &Fonts, bar: &Bar, state: &State) -> BarLayout {
+    let center = Center::new(f.width, bar.tray.len(), bar.tasks.len(), &state.prefs);
     f.fill(Rect::new(0, 0, f.width, 22), FACE);
     raised(f, center.layout.well, false);
-    let mut slot = 0;
+
     for &(t, r) in &center.tools {
         use Tool::*;
         let down = state.pressed == Some(t);
@@ -377,35 +449,44 @@ pub fn paint(f: &mut Framebuffer, _fonts: &Fonts, bar: &Bar, state: State) -> Ba
                 STATUS.draw(f, r.x + (r.w + 1 - STATUS.measure(&bar.clock)) / 2 + 1, 4, &bar.clock, BLACK);
                 continue;
             }
-            _ => {
-                if state.tray != 0 {
-                    let icon = match t {
-                        Desktop => object(System::MyComputer, false),
-                        Windows => SPRITES[23].clone(),
-                        Shredder => object(System::RecycleBin, false),
-                        Settings => SPRITES[33].clone(),
-                        _ => {
-                            let file = match t {
-                                Editor => "notepad.exe",
-                                Calculator => "calculator.exe",
-                                Web => "explorer-web.exe",
-                                Paint => "paint.exe",
-                                _ => "mail.exe",
-                            };
-                            let Some(p) = crate::programs::OWN_PROGRAMS.iter().find(|p| p.file == file) else {
-                                continue;
-                            };
-                            (p.icon)(THEME.era)
-                        }
-                    };
-                    f.draw_icon(&icon.square(16), r.x + 2 + d, 3 + d);
-                    continue;
-                }
-                slot += 1;
-                (6 + slot, 2, 3)
+            Slot(i) => {
+                f.draw_icon(&state.picture(&state.pins()[i]), r.x + 2 + d, 3 + d);
+                continue;
             }
+            More => {
+                SMALL.draw(f, r.x + 5 + d, 3 + d, ">>", BLACK);
+                continue;
+            }
+            _ => continue,
         };
         f.draw_icon(&SPRITES[22 + n], r.x + dx + d, y + d);
+    }
+    for (r, task) in center.layout.tasks.iter().zip(&bar.tasks) {
+        use crate::paint::TaskState;
+        let pressed = matches!(task.state, TaskState::Active);
+        let lit = matches!(task.state, TaskState::Flashing);
+        f.fill(
+            *r,
+            if lit {
+                BLUE
+            } else if pressed {
+                rgb(0xaaaaaa)
+            } else {
+                FACE
+            },
+        );
+        raised(f, *r, pressed);
+        let mut left = r.x + 3;
+        if state.prefs.buttons != Buttons::Text {
+            let side = if state.prefs.small_icons { 12 } else { 16 };
+            let icon = task.icon.clone().unwrap_or_else(|| crate::icons::program_group(THEME.era));
+            f.draw_icon(&icon.square(side), left + (16 - side) / 2, 3 + (16 - side) / 2);
+            left += 19;
+        }
+        if state.prefs.buttons != Buttons::Icons {
+            let label = SMALL.elide(&task.title, (r.right() - left - 3).max(0));
+            SMALL.draw(f, left, 4 + i32::from(pressed), &label, if lit { WHITE } else { BLACK });
+        }
     }
     for (r, i) in center.layout.tray.iter().zip(&bar.tray) {
         if let Some(i) = i {

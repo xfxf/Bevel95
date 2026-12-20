@@ -134,6 +134,13 @@ pub enum Shell {
 }
 
 impl Shell {
+    pub fn appearance(self) -> &'static str {
+        match self {
+            Self::Workplace => "Scheme Palette",
+            _ => "Look",
+        }
+    }
+
     pub const fn dock(self) -> crate::bar_place::Dock {
         match self {
             Self::Workplace => crate::bar_place::Dock::Top,

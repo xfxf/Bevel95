@@ -189,7 +189,7 @@ pub fn bar_layout(theme: &Theme, fonts: &Fonts, width: i32, bar: &Bar) -> BarLay
         crate::theme::BarStyle::Xp => return crate::xp::bar_layout(theme, fonts, width, bar),
         crate::theme::BarStyle::Seven => return crate::seven_bar::bar_layout(fonts, width, bar),
         crate::theme::BarStyle::Vista => return crate::vista::bar_layout(fonts, width, bar),
-        crate::theme::BarStyle::Warp4 => return crate::warp::Center::new(width,bar.tray.len(),bar.center.tray).layout,
+        crate::theme::BarStyle::Warp4 => return crate::warp::Center::new(width,bar.tray.len(),bar.tasks.len(),&bar.center.prefs).layout,
         crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => {}
     }
     let _layout = crate::perf::layout_pass();
@@ -205,7 +205,7 @@ pub fn paint_bar(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, bar: &Bar) 
         crate::theme::BarStyle::Xp => return crate::xp::paint_bar(fb, theme, fonts, bar),
         crate::theme::BarStyle::Seven => return crate::seven_bar::paint_bar(fb, fonts, bar),
         crate::theme::BarStyle::Vista => return crate::vista::paint_bar(fb, fonts, bar),
-        crate::theme::BarStyle::Warp4 => return crate::warp::paint(fb,fonts,bar,bar.center),
+        crate::theme::BarStyle::Warp4 => return crate::warp::paint(fb,fonts,bar,&bar.center),
         crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => {}
     }
     let c = &theme.colors;

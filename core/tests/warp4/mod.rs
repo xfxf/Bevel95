@@ -9,7 +9,16 @@ use bevel_core::{
 };
 pub fn strip(fonts: &Fonts, width: i32, tray: usize, pressed: Option<Tool>, clock: &str) -> Framebuffer {
     let disk = Disk { drive: 'C', filesystem: *b"HPFS\0\0\0\0", free_mb: 304, total_mb: 780 };
-    let bar = Bar { clock: clock.into(), center: State { tray, pressed, disk: Some(disk) }, ..Default::default() };
+    let bar = Bar {
+        clock: clock.into(),
+        center: State {
+            prefs: std::sync::Arc::new(warp::trays::Preferences { selected: tray, ..Default::default() }),
+            pressed,
+            disk: Some(disk),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
     let mut f = Framebuffer::new(width, THEME.bar.height, 0);
     paint::paint_bar(&mut f, &THEME, fonts, &bar);
     f
