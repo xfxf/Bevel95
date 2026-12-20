@@ -189,6 +189,7 @@ pub fn commands() -> Vec<Command> {
             BarStyle::Xp => (XP_WORDS, style.setting()),
             BarStyle::Seven => (SEVEN_WORDS, style.setting()),
             BarStyle::Vista => (VISTA_WORDS, style.setting()),
+            BarStyle::Cde => (&["theme", "motif", "cde", "solaris"][..], style.setting()),
             BarStyle::Warp4 => (&["theme", "os2", "warp4", "workplace shell"][..], style.setting()),
             BarStyle::Win31 => (WIN31_WORDS, style.setting()),
         };
@@ -294,6 +295,7 @@ pub fn set_style(style: BarStyle) {
         BarStyle::Vista => 3,
         BarStyle::Win31 => 4,
         BarStyle::Warp4 => 5,
+        BarStyle::Cde => 6,
     };
     STYLE.store(n, std::sync::atomic::Ordering::Relaxed);
 }
@@ -305,6 +307,7 @@ pub fn style() -> BarStyle {
         2 => BarStyle::Seven,
         3 => BarStyle::Vista,
         4 => BarStyle::Win31,
+        6 => BarStyle::Cde,
         5 => BarStyle::Warp4,
         _ => BarStyle::Classic,
     }
@@ -543,6 +546,7 @@ mod tests {
                 "Windows Vista look",
                 "Windows 7 look",
                 "OS/2 Warp 4 look",
+                "Motif + CDE look",
                 "Size 1\u{d7}",
                 "Size 1.25\u{d7}",
                 "Size 1.5\u{d7}",

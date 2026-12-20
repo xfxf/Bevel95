@@ -122,6 +122,7 @@ pub enum BarStyle {
     /// look, always in 16 colors.
     Win31,
     Warp4,
+    Cde,
 }
 
 /// Shell layout and input policy, independent of the colour scheme.
@@ -131,12 +132,14 @@ pub enum Shell {
     Taskbar,
     ProgramManager,
     Workplace,
+    Cde,
 }
 
 impl Shell {
     pub fn appearance(self) -> &'static str {
         match self {
             Self::Workplace => "Scheme Palette",
+            Self::Cde => "Style Manager - Color",
             _ => "Look",
         }
     }
@@ -154,6 +157,7 @@ impl BarStyle {
         match self {
             Self::Win31 => Shell::ProgramManager,
             Self::Warp4 => Shell::Workplace,
+            Self::Cde => Shell::Cde,
             _ => Shell::Taskbar,
         }
     }
@@ -167,6 +171,7 @@ impl BarStyle {
             BarStyle::Vista => "vista",
             BarStyle::Win31 => "win31",
             BarStyle::Warp4 => "warp4",
+            BarStyle::Cde => "cde",
         }
     }
 
@@ -178,6 +183,7 @@ impl BarStyle {
             "vista" => Some(BarStyle::Vista),
             "win31" => Some(BarStyle::Win31),
             "warp4" => Some(BarStyle::Warp4),
+            "cde" => Some(BarStyle::Cde),
             _ => None,
         }
     }
@@ -246,7 +252,7 @@ pub const EVERY_LOOK: [(Era, BarStyle); 6] = [
     (Era::Win2000, BarStyle::Seven),
 ];
 /// Every look with Windows 3.1 first (offered once `WIN31_OFFERED`).
-pub const ALL_LOOKS: [(Era, BarStyle); 8] = [
+pub const ALL_LOOKS: [(Era, BarStyle); 9] = [
     (Era::Win95, BarStyle::Win31),
     (Era::Win95, BarStyle::Classic),
     (Era::Win98, BarStyle::Classic),
@@ -255,6 +261,7 @@ pub const ALL_LOOKS: [(Era, BarStyle); 8] = [
     (Era::Win2000, BarStyle::Vista),
     (Era::Win2000, BarStyle::Seven),
     (Era::Win2000, BarStyle::Warp4),
+    (Era::Win2000, BarStyle::Cde),
 ];
 pub const LOOKS: &[(Era, BarStyle)] = if WIN31_OFFERED {
     &ALL_LOOKS
@@ -266,7 +273,7 @@ pub const LOOKS: &[(Era, BarStyle)] = if WIN31_OFFERED {
 
 /// The number a message between Bevel95's windows names a look by (`WM_BAR_THEME`): the five
 /// looks' old places, Vista after them, Windows 3.1 after Vista, whatever the menus show.
-const LOOK_CODES: [(Era, BarStyle); 8] = [
+const LOOK_CODES: [(Era, BarStyle); 9] = [
     (Era::Win95, BarStyle::Classic),
     (Era::Win98, BarStyle::Classic),
     (Era::Win2000, BarStyle::Classic),
@@ -275,6 +282,7 @@ const LOOK_CODES: [(Era, BarStyle); 8] = [
     (Era::Win2000, BarStyle::Vista),
     (Era::Win95, BarStyle::Win31),
     (Era::Win2000, BarStyle::Warp4),
+    (Era::Win2000, BarStyle::Cde),
 ];
 
 /// The era a style runs over: 2000 under the later styles, 95 under 3.1 (its borrowed windows),
@@ -306,6 +314,7 @@ pub const fn look_title(era: Era, style: BarStyle) -> &'static str {
         BarStyle::Vista => "Windows Vista",
         BarStyle::Win31 => "Windows 3.1",
         BarStyle::Warp4 => "OS/2 Warp 4",
+        BarStyle::Cde => "Motif + CDE",
         BarStyle::Classic => era.title(),
     }
 }
@@ -347,6 +356,7 @@ pub fn bar_theme(era: Era, depth: Depth, style: BarStyle) -> &'static Theme {
         BarStyle::Classic => theme_in(era, depth),
         BarStyle::Xp => &WINXP,
         BarStyle::Warp4 => &crate::warp::THEME,
+        BarStyle::Cde => &crate::cde::THEME,
         BarStyle::Seven => &WIN7,
         BarStyle::Vista => &WINVISTA,
         // No bar shows under 3.1; what the bar's process draws (its menus, the desktop's borrowed

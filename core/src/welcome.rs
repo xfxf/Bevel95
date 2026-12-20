@@ -265,7 +265,7 @@ const FIVE_LOOKS: [(Era, BarStyle, &str); 5] = [
 ];
 /// With Windows 3.1 first (`theme::WIN31_OFFERED`, 2026-12-10): three rows of three, Windows 7
 /// alone in the third.
-const ALL_LOOKS: [(Era, BarStyle, &str); 8] = [
+const ALL_LOOKS: [(Era, BarStyle, &str); 9] = [
     (Era::Win95, BarStyle::Win31, "Windows &3.1"),
     (Era::Win95, BarStyle::Classic, "Windows 9&5"),
     (Era::Win98, BarStyle::Classic, "Windows 9&8"),
@@ -274,6 +274,7 @@ const ALL_LOOKS: [(Era, BarStyle, &str); 8] = [
     (Era::Win2000, BarStyle::Vista, "Windows &Vista"),
     (Era::Win2000, BarStyle::Seven, "Windows &7"),
     (Era::Win2000, BarStyle::Warp4, "OS/2 &Warp 4"),
+    (Era::Win2000, BarStyle::Cde, "Motif + &CDE"),
 ];
 /// Vista between XP and 7 once it is offered (`theme::VISTA_OFFERED`); Windows 3.1 first once it is
 /// (`theme::WIN31_OFFERED`).

@@ -32,6 +32,7 @@ pub fn style_now(style: BarStyle) {
         // so nobody is left without a taskbar.
         BarStyle::Win31 => 4,
         BarStyle::Warp4 => 5,
+        BarStyle::Cde => 6,
     };
     STYLE_NOW.store(n, Ordering::SeqCst);
 }
@@ -43,6 +44,7 @@ pub fn bar_failed() {
         2 => BarStyle::Seven.setting(),
         3 => BarStyle::Vista.setting(),
         4 => BarStyle::Win31.setting(),
+        6 => BarStyle::Cde.setting(),
         5 => BarStyle::Warp4.setting(),
         _ => return,
     };

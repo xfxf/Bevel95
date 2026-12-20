@@ -4,60 +4,9 @@ use crate::{
     bar_menu::BarCommand as B,
     desktop::DesktopCommand as D,
     desktop_icons::Arrange,
-    paint::{EntryKind, Mark, Menu, MenuEntry, MenuLayout},
+    paint::{EntryKind, Menu, MenuEntry, MenuLayout},
 };
-#[derive(Clone, Debug)]
-pub enum Command {
-    Bar(B),
-    Desktop(D, u32),
-    Tool(Tool),
-    Theme(usize),
-    Edit(trays::Edit),
-    Browse,
-    Tray(usize),
-    Window(u64),
-    Shortcut(String),
-    Child(Panel),
-    Programs,
-    None,
-}
-
-#[derive(Default, Clone, Debug)]
-pub struct Panel(pub Vec<(MenuEntry, Command)>);
-
-impl Panel {
-    pub fn menu(&self) -> Menu {
-        Menu { workplace: true, ..Menu::new(self.0.iter().map(|(e, _)| e.clone()).collect()) }
-    }
-    pub fn command(&self, i: usize) -> Option<&Command> {
-        self.0.get(i).map(|row| &row.1)
-    }
-
-    pub fn add(&mut self, label: &str, command: Command) {
-        let mut entry = if matches!(command, Command::Child(_) | Command::Programs) {
-            MenuEntry::submenu(label, None)
-        } else {
-            MenuEntry::item(label, None)
-        };
-        entry.disabled = matches!(command, Command::None);
-        self.0.push((entry, command));
-    }
-    pub fn check(&mut self, yes: bool) {
-        if yes && let Some((entry, _)) = self.0.last_mut() {
-            entry.mark = Some(Mark::Check);
-        }
-    }
-    pub fn sep(&mut self) {
-        self.0.push((MenuEntry::separator(), Command::None));
-    }
-    pub fn bar(&mut self, name: &str, c: B) {
-        self.add(name, Command::Bar(c));
-    }
-    pub fn desk(&mut self, name: &str, c: D) {
-        self.add(name, Command::Desktop(c, 0));
-    }
-}
-
+pub use crate::panel::{Panel,Command};
 pub fn system() -> Panel {
     let mut p = Panel::default();
     p.bar("&Drives", B::MyComputer);

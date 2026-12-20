@@ -114,6 +114,7 @@ fn for_settings(settings: &config::Config, scale: Scale) -> Look {
     apply_palette(&mut look, settings);
     match settings.bar_style {
         style if xp_frame(style) => Look { theme: theme::WINXP_DIALOGS, ..look },
+        theme::BarStyle::Cde => Look { theme: bevel_core::cde::THEME, ..look },
         theme::BarStyle::Warp4 => Look { theme: bevel_core::warp::THEME, ..look },
         _ => look,
     }

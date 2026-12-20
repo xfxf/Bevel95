@@ -1442,7 +1442,7 @@ mod tests {
         // 7 among them (the owner's "I don't see the new themes in quick search", 2026-11-25;
         // hidden in 0.1.7, always offered since 0.1.8).
         let names = |w: &FindWindow| rows(w).into_iter().map(|(n, _)| n).collect::<Vec<_>>();
-        let looks = ["OS/2 Warp 4 look", "Windows 2000 look", "Windows 3.1 look", "Windows 7 look", "Windows 95 look", "Windows 98 look", "Windows Vista look", "Windows XP look"];
+        let looks = ["Motif + CDE look", "OS/2 Warp 4 look", "Windows 2000 look", "Windows 3.1 look", "Windows 7 look", "Windows 95 look", "Windows 98 look", "Windows Vista look", "Windows XP look"];
         assert_eq!(names(&typed(Era::Win98, "theme")), looks);
         assert_eq!(names(&typed(Era::Win98, "look")), looks);
         assert_eq!(names(&typed(Era::Win98, "seven")), ["Windows 7 look"]);
@@ -1468,7 +1468,7 @@ mod tests {
         assert!(rows(&w).iter().all(|(_, f)| f == "Bevel95"));
         assert_eq!(rows(&w)[0].0, "Bevel95 Settings", "its name begins with it");
         assert_eq!(w.selected().unwrap().command, Some(Action::Bar(crate::bar_menu::BarCommand::Settings)));
-        assert_eq!(status(w.found.len()), "43 item(s) found", "including Warp 4");
+        assert_eq!(status(w.found.len()), "44 item(s) found", "including Warp 4 and CDE");
         // Monitor Lines by its other words (brief 102), its four by their names' order.
         let lines = ["Monitor Lines Light", "Monitor Lines Medium", "Monitor Lines Off", "Monitor Lines Strong"];
         for word in ["crt", "scanlines", "lines", "monitor lines"] {

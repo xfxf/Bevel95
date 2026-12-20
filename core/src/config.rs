@@ -132,7 +132,7 @@ pub struct Config {
 pub fn scale_key(style: crate::theme::BarStyle) -> &'static str {
     match style {
         // 3.1's windows and desktop are the classic looks' size.
-        crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 => "scale",
+        crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 | crate::theme::BarStyle::Cde => "scale",
         crate::theme::BarStyle::Xp => "scale_xp",
         crate::theme::BarStyle::Seven => "scale_7",
         crate::theme::BarStyle::Vista => "scale_vista",
@@ -149,7 +149,7 @@ impl Config {
     /// The size set for the bar style `style` (`None`: automatic).
     pub fn scale_of(&self, style: crate::theme::BarStyle) -> Option<Scale> {
         match style {
-            crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 => self.scale,
+            crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 | crate::theme::BarStyle::Cde => self.scale,
             crate::theme::BarStyle::Xp => self.scale_xp,
             crate::theme::BarStyle::Seven => self.scale_7,
             crate::theme::BarStyle::Vista => self.scale_vista,
@@ -159,7 +159,7 @@ impl Config {
     /// Sets the size of the bar style `style` (the others kept).
     pub fn set_scale_of(&mut self, style: crate::theme::BarStyle, scale: Option<Scale>) {
         match style {
-            crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 => self.scale = scale,
+            crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 | crate::theme::BarStyle::Cde => self.scale = scale,
             crate::theme::BarStyle::Xp => self.scale_xp = scale,
             crate::theme::BarStyle::Seven => self.scale_7 = scale,
             crate::theme::BarStyle::Vista => self.scale_vista = scale,

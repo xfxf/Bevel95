@@ -972,7 +972,7 @@ mod tests {
         const { assert!(crate::theme::WIN31_OFFERED, "without Windows 3.1 this menu has six entries: update this test and its golden pictures") };
         let looks = crate::theme::LOOKS;
         assert_eq!(labels(&theme_menu(Era::Win98, BarStyle::Classic)),
-            ["Windows 3.1", "Windows 95", "Windows 98", "Windows 2000", "Windows XP", "Windows Vista", "Windows 7", "OS/2 Warp 4"]);
+            ["Windows 3.1", "Windows 95", "Windows 98", "Windows 2000", "Windows XP", "Windows Vista", "Windows 7", "OS/2 Warp 4", "Motif + CDE"]);
         for (i,&(era,style)) in looks.iter().enumerate() {
             assert_eq!(theme_at(i),Some((era,style)));
             let menu=theme_menu(era,style);
@@ -992,7 +992,8 @@ mod tests {
         assert_eq!(crate::theme::look_of_code(6), Some((Era::Win95, BarStyle::Win31)));
         assert_eq!(crate::theme::look_code(Era::Win2000, BarStyle::Win31), 6);
         assert_eq!(crate::theme::look_of_code(7), Some((Era::Win2000, BarStyle::Warp4)));
-        assert_eq!(crate::theme::look_of_code(8), None);
+        assert_eq!(crate::theme::look_of_code(8), Some((Era::Win2000, BarStyle::Cde)));
+        assert_eq!(crate::theme::look_of_code(9), None);
     }
 
     /// The review of brief 114, finding 5: every route to the classic desktop and to Quick

@@ -578,7 +578,7 @@ fn properties_scene(theme: &Theme, era: Era, fonts: &Fonts, sheet: properties::S
         monitor_lines: bevel_core::monitor_lines::Strength::Off,
         folder_tabs: bevel_core::folder::tabs::Place::Off,
         folder_tabs_close: bevel_core::folder::tabs::CloseAt::End,
-        bar_style: bevel_core::theme::BarStyle::Classic,
+        bar_style: theme.bar_style,
         quick_launch: bevel_core::quick_launch::on_by_default(era),
         group: true,
     };
@@ -2309,6 +2309,9 @@ struct Scene {
     image: Framebuffer,
 }
 
+mod cde;
+#[path="cde/golden.rs"]
+mod cde_golden;
 mod warp4;
 #[path="warp4/golden.rs"]
 mod warp4_golden;
@@ -2316,6 +2319,7 @@ mod warp4_golden;
 fn scenes() -> Vec<Scene>{
     let mut out=Vec::new();
     warp4_golden::append(&mut out);
+    cde_golden::append(&mut out);
     let looks = [
         (&WIN95, Era::Win95, "Windows 95"),
         (&WIN98, Era::Win98, "Windows 98"),

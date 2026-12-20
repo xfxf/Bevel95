@@ -218,6 +218,9 @@ pub(crate) fn paint_frame_inset(fb: &mut Framebuffer, theme: &Theme, fonts: &Fon
     fb.frame(outer, c.light, c.dark_shadow);
     fb.frame(outer.inset(1, 1, 1, 1), c.highlight, c.shadow);
     let caption = Rect::new(inset, inset, fb.width - 2 * inset, CAPTION_H);
+    if theme.bar_style.shell() == crate::theme::Shell::Cde {
+        return crate::cde::caption(fb, caption, f);
+    }
     if theme.bar_style.shell() == crate::theme::Shell::Workplace {
         crate::warp::caption(fb,fonts,caption,f);
         return;

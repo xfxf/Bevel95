@@ -117,6 +117,8 @@ pub mod web;
 pub mod welcome;
 pub mod skins;
 pub mod warp;
+pub mod cde;
+pub mod panel;
 pub mod win31;
 pub mod window;
 pub mod window_icons;

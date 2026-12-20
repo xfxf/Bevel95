@@ -47,7 +47,7 @@ Bevel95 is an art project for nostalgia / educational purposes only. It is not a
 
 In **Bevel95 Settings > Desktop**, turn on **Skin other apps** and click **Apply**.
 The option is off by default (`skin_apps = no`). It follows the current theme, including the
-classic palette and Warp 4. Clear the box, switch back to the Windows taskbar, or exit Bevel95
+classic palette, Warp 4 and Motif + CDE. Clear the box, switch back to the Windows taskbar, or exit Bevel95
 to remove the skins.
 
 Bevel95 paints click-through layers over standard Win32 caption text areas, push buttons,
@@ -61,6 +61,24 @@ use Basic frames. The worker limits the number and total area of layers to bound
 The opt-in smoke test runs a separate offscreen Win32 fixture. Run it in a Windows desktop
 session with `cargo test -p bevel95 --bin bevel95 -- --ignored --exact skins::tests::external_skin_tracks_real_widgets_without_taking_input`.
 
+### Motif + CDE
+
+Choose **Motif + CDE** in Settings > Theme, or use **Scheme Palette** on WarpCenter.
+Turn on the Bevel95 desktop to see the Solaris backdrop. Click the small arrow above
+a control to open its subpanel. **Install Icon** adds a program or file to that subpanel.
+Right-click the main control to move it, remove installed links or restore the original order.
+
+The globe clock opens the browser. The little globe beside the workspaces opens Run.
+Click **Style Manager > Color** to switch looks, or right-click the desktop or Front Panel
+and choose **Color**. The Windows key opens the Workspace Menu when set to open Start.
+The left corner lists open windows. The right corner collapses the Front Panel.
+
+Workspace buttons **One** through **Four** minimize the outgoing workspace's visible task
+windows and restore the incoming set. Returning to another theme or exiting Bevel95 restores
+windows parked by the panel. Alt+Tab still reaches them. Restoring a window by hand brings
+it into the current workspace. The workspaces share desktop files and the system tray.
+See the [Solaris reference comparisons](docs/theme-spec.md#motif-and-cde).
+
 ### OS/2 Warp 4
 
 Choose **OS/2 Warp 4** in Settings > Theme. WarpCenter reserves the top of the main screen.
@@ -71,7 +89,7 @@ My shortcuts reads the Quick Launch folder. Right-click WarpCenter for **Scheme 
 a shortcut to move or remove it. Removing a shortcut leaves its target alone. **Widgets** hides
 or restores individual controls. **Window list buttons** offers the stock menu-only layout or
 XCenter-style icons, titles or both, with adjustable button widths and icon sizes.
- Right-click the desktop to create, sort or arrange objects. A shadow is a Windows shortcut.
+Right-click the desktop to create, sort or arrange objects. A shadow is a Windows shortcut.
 Lockup uses Windows lock and Shut down opens the confirmation dialog.
 
 This is a visual adaptation of the Workplace Shell. Drives, folders, the Shredder and programs use

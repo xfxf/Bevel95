@@ -25,35 +25,7 @@ use crate::layout::BarLayout;
 use crate::paint::Bar;
 use crate::text::Fonts;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tool {
-    Menu,
-    Slot(usize),
-    More,
-    Windows,
-    Lock,
-    Find,
-    Shutdown,
-    Tray,
-    Drives,
-    Network,
-    Documents,
-    Settings,
-    Programs,
-    Help,
-    Editor,
-    Calculator,
-    Web,
-    Paint,
-    Mail,
-    Clock,
-    Desktop,
-    Monitor,
-    OpenFolder,
-    Navigator,
-    Information,
-    Shredder,
-}
+pub use crate::panel::Tool;
 
 pub const TRAYS: &[(&str, &[Tool])] = &[
     ("System", &[Tool::Drives, Tool::Network, Tool::Documents, Tool::Settings, Tool::Programs, Tool::Information]),
@@ -200,23 +172,7 @@ const BLUE: u32 = rgb(0x0000aa);
 
 /// Indexed art, one shared palette, each image prefixed by its u16 width and height.
 static SPRITES: LazyLock<Vec<Icon>> = LazyLock::new(|| {
-    let (pal, mut bytes) = bevel_art::warp4::SPRITES.split_at(1024);
-    let mut result = Vec::new();
-    while !bytes.is_empty() {
-        let width = u16::from_le_bytes([bytes[0], bytes[1]]) as i32;
-        let height = u16::from_le_bytes([bytes[2], bytes[3]]) as i32;
-        let (image, rest) = bytes[4..].split_at((width * height) as usize);
-        let pixels = image
-            .iter()
-            .map(|&v| {
-                let i = v as usize * 4;
-                u32::from_le_bytes(pal[i..i + 4].try_into().unwrap())
-            })
-            .collect();
-        result.push(Icon { width, height, pixels });
-        bytes = rest;
-    }
-    result
+    crate::fb::indexed(bevel_art::warp4::SPRITES)
 });
 
 /// Complete the sampled alphabet with the kit's stored characters for user text.

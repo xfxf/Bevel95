@@ -412,3 +412,24 @@ mod tests {
         assert_eq!(blend(0xFF000000, 0x80FFFFFF), 0xFF808080);
     }
 }
+
+/// Indexed shell art with a shared RGBA palette and little-endian size per icon.
+pub(crate) fn indexed(data: &[u8]) -> Vec<Icon> {
+    let (pal, mut bytes) = data.split_at(1024);
+    let mut result = Vec::new();
+    while !bytes.is_empty() {
+        let width = u16::from_le_bytes([bytes[0], bytes[1]]) as i32;
+        let height = u16::from_le_bytes([bytes[2], bytes[3]]) as i32;
+        let (image, rest) = bytes[4..].split_at((width * height) as usize);
+        let pixels = image
+            .iter()
+            .map(|&v| {
+                let i = v as usize * 4;
+                u32::from_le_bytes(pal[i..i + 4].try_into().unwrap())
+            })
+            .collect();
+        result.push(Icon { width, height, pixels });
+        bytes = rest;
+    }
+    result
+}

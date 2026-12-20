@@ -619,6 +619,22 @@ pub(crate) fn push_button(
         crate::aero_controls::push_button(fb, font, r, label, framed, pressed, focused, enabled, keys);
         return;
     }
+    if theme.bar_style.shell() == crate::theme::Shell::Cde {
+        let mut inner = r;
+        if focused {
+            fb.frame(r, crate::theme::rgb(0xb24d7a), crate::theme::rgb(0xb24d7a));
+            inner = r.inset(2,2,2,2);
+        }
+        if framed {
+            fb.frame(inner,c.shadow,c.highlight);
+            inner = inner.inset(2,2,2,2);
+        }
+        fb.fill(inner,c.face);
+        let (tl,br) = if pressed {(c.shadow,c.highlight)} else {(c.highlight,c.shadow)};
+        fb.frame(inner,tl,br);
+        centered_label(fb,font,inner,label,if enabled {c.text} else {c.shadow},keys);
+        return;
+    }
     if theme.bar_style.shell()==crate::theme::Shell::Workplace{
         let mut inner=r;
         if framed {

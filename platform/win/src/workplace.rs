@@ -51,7 +51,7 @@ fn settings() -> Panel {
     p
 }
 
-fn windows() -> Panel {
+pub(crate) fn windows() -> Panel {
     let mut p = Panel::default();
 
     with_app(|a| {
@@ -111,8 +111,15 @@ pub fn context(hwnd: HWND, x: i32, y: i32, ticket: Option<u32>) {
     show(hwnd, p, x, y, false);
 }
 
-fn show(hwnd: HWND, p: Panel, x: i32, y: i32, start: bool) {
-    if p.0.iter().any(|(_, c)| matches!(c, Command::Programs)) {
+pub(crate) fn show(hwnd: HWND, p: Panel, x: i32, y: i32, start: bool) {
+    fn needs_programs(p: &Panel) -> bool {
+        p.0.iter().any(|(_, c)| match c {
+            Command::Programs => true,
+            Command::Child(child) => needs_programs(child),
+            _ => false,
+        })
+    }
+    if needs_programs(&p) {
         let Some(shown) = with_app(|a| a.programs_shown) else { return };
         let mut programs = start_menu::programs(shown);
         programs.localize_start(start_menu::built_in_name);
@@ -127,7 +134,7 @@ pub fn open(hwnd: HWND, t: Tool) {
     launch(hwnd, t, x, y);
 }
 
-fn launch(hwnd: HWND, t: Tool, x: i32, y: i32) {
+pub(crate) fn launch(hwnd: HWND, t: Tool, x: i32, y: i32) {
     use Tool::*;
     let command = match t {
         Slot(i) => {
@@ -324,6 +331,7 @@ fn path() -> std::path::PathBuf {
 // away from that thread and never hold its application borrow.
 enum Ready {
     File(usize, String),
+    Drawer(usize, String),
     Pictures(Vec<(String, bevel_core::fb::Icon)>),
 }
 static READY: Mutex<Vec<Ready>> = Mutex::new(Vec::new());
@@ -365,12 +373,18 @@ pub fn start(bar: HWND) {
 }
 
 pub fn browse() {
+    browse_file(None);
+}
+pub fn browse_drawer(id: usize) {
+    browse_file(Some(id));
+}
+fn browse_file(drawer: Option<usize>) {
     let Some((tray, over)) = with_app(|a| (a.center.prefs.selected, a.monitor)) else {
         return;
     };
     let _ = bevel_winkit::worker::spawn("WarpCenter file", move || {
         let ask = bevel_winkit::file_window::Ask {
-            title: "Add to WarpCenter".into(),
+            title: if drawer.is_some() { "Install Icon" } else { "Add to WarpCenter" }.into(),
             kinds: vec![("Programs and shortcuts".into(), "*.exe;*.lnk".into()), ("All files".into(), "*.*".into())],
             name: String::new(),
             extension: None,
@@ -380,7 +394,10 @@ pub fn browse() {
         if let Some(path) = bevel_winkit::file_window::open(&ask)
             && let Ok(mut q) = READY.lock()
         {
-            q.push(Ready::File(tray, path));
+            q.push(match drawer {
+                Some(id) => Ready::Drawer(id, path),
+                None => Ready::File(tray, path),
+            });
         }
     });
 }
@@ -389,6 +406,7 @@ pub fn poll() {
     let batch = READY.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
     for msg in batch {
         match msg {
+            Ready::Drawer(id, path) => crate::front_panel::install(id, path),
             Ready::File(i, path) => {
                 if let Some(pin) = Pin::file(path) {
                     update(|p| {

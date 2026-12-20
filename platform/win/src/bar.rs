@@ -524,6 +524,7 @@ static SHELL_HOOK: AtomicU32 = AtomicU32::new(0);
 
 pub struct App {
     pub center: bevel_core::warp::State,
+    pub cde: bevel_core::cde::State,
     pub era: Era,
     /// True Color, 256 Colors or 16 Colors (`colors` in settings.txt).
     pub colors: Depth,
@@ -811,7 +812,7 @@ impl App {
     pub fn tray_rule(&self) -> Option<bevel_core::tray_choice::Rule> {
         use bevel_core::tray_choice::Rule;
         match self.bar_style {
-            theme::BarStyle::Classic | theme::BarStyle::Win31 | theme::BarStyle::Warp4 => Some(Rule::Classic),
+            theme::BarStyle::Classic | theme::BarStyle::Win31 | theme::BarStyle::Warp4 | theme::BarStyle::Cde => Some(Rule::Classic),
             theme::BarStyle::Seven => Some(Rule::Seven),
             // Vista hid inactive icons behind its arrow as XP did (2026-12-09).
             theme::BarStyle::Xp | theme::BarStyle::Vista => Some(Rule::Xp { hide_inactive: self.options.hide_inactive }),
@@ -986,7 +987,7 @@ impl App {
             theme::BarStyle::Xp => style_pictures::xp_window(kind, n),
             // Vista (2026-12-09): 7's pictures, borrowed (Vista's own not cut yet).
             theme::BarStyle::Seven | theme::BarStyle::Vista => style_pictures::seven_window(kind, n),
-            theme::BarStyle::Classic | theme::BarStyle::Win31 | theme::BarStyle::Warp4 => window_icons::icon(self.era, kind),
+            theme::BarStyle::Classic | theme::BarStyle::Win31 | theme::BarStyle::Warp4 | theme::BarStyle::Cde => window_icons::icon(self.era, kind),
         }
     }
 
@@ -1335,6 +1336,7 @@ pub fn run() -> u32 {
     APP.with(|cell| {
         *cell.borrow_mut() = Some(App {
             center: Default::default(),
+            cde: Default::default(),
             era: settings.era,
             colors: settings.colors,
             theme,
@@ -1518,6 +1520,7 @@ pub fn run() -> u32 {
     // Windows' Quick Launch folder, read on a thread of its own (and again when it changes).
     quick_launch::start(bar);
     crate::workplace::start(bar);
+    crate::front_panel::start();
     // The check for a new version (brief 125): its thread asks a little later, never now.
     crate::update_check::start(settings.update_check);
     // The look's mouse pointers, now that the bar shows (and from then on at every tick: `sync_pointers`).
@@ -3340,7 +3343,7 @@ fn win_number(bar: HWND, slot: usize, mods: bevel_core::win_number::Mods) {
     match with_app(|app| app.bar_style) {
         Some(theme::BarStyle::Seven) => seven_number(bar, slot, mods),
         // (The hook takes only the plain keys in these looks: anything else was Windows'.)
-        Some(style @ (theme::BarStyle::Classic | theme::BarStyle::Xp | theme::BarStyle::Win31 | theme::BarStyle::Warp4)) if mods == Mods::Plain => {
+        Some(style @ (theme::BarStyle::Classic | theme::BarStyle::Xp | theme::BarStyle::Win31 | theme::BarStyle::Warp4 | theme::BarStyle::Cde)) if mods == Mods::Plain => {
             // The buttons in the bar's order, the whole list (every row, every scrolled-away part);
             // 3.1: the windows the Task List lists, each its own, in the bar's steady order (the Task
             // List puts the window in front first, which would move the numbers at every switch).
@@ -4975,6 +4978,10 @@ fn tick(bar: HWND) {
     }
     let Some((ours, ending, monitor, dpi, clock_changed, ticks, last_front)) = with_app(|app| {
         let now = match app.bar_style.shell() {
+            theme::Shell::Cde => {
+                crate::front_panel::update(app,app.ticks.is_multiple_of(25));
+                format!("{:02}:{:02} {:?}",app.cde.hour,app.cde.minute,app.cde.meters)
+            }
             theme::Shell::Workplace=>{
                 if app.center.disk.is_none() || app.ticks.is_multiple_of(200){app.center.disk=crate::workplace::disk();}
                 let t=datetime_window::to_systemtime(clock_now(app.clock_offset));
@@ -5395,7 +5402,7 @@ fn paint_bar(bar: HWND) {
                     sp::seven_power(&app.power, seven_px),
                     sp::seven_speaker(app.volume_level, app.volume_muted, seven_px),
                 ),
-                theme::BarStyle::Classic | theme::BarStyle::Win31 | theme::BarStyle::Warp4 => (
+                theme::BarStyle::Classic | theme::BarStyle::Win31 | theme::BarStyle::Warp4 | theme::BarStyle::Cde => (
                     bevel_core::status::network_icon(app.era, &app.network),
                     bevel_core::status::power_icon(app.era, &app.power),
                     bevel_core::icons::speaker(app.volume_muted),
@@ -5605,6 +5612,7 @@ fn paint_bar(bar: HWND) {
                 .filter(|_| app.battery_percent)
                 .and_then(|i| Some((i, bevel_core::status::percent_text(&app.power)?))),
             center: app.center.clone(),
+            front: app.cde,
             row: app.task_row,
             scroll_pressed: app.scroll_pressed,
             quick_launch: if app.quick_launch_on() {
@@ -6596,6 +6604,7 @@ fn set_era_saving(bar: HWND, era: Era, style: theme::BarStyle, save: bool) {
     if !apply {
         return;
     }
+    if crate::front_panel::active() { crate::front_panel::leave(); }
     // Each style has its own size (the owner, 2026-11-25): a Size question still open belongs to
     // the style left (its answer does nothing now), and the new style's size goes on
     // (`reposition` below reserves the screen's strip for it).
@@ -6952,6 +6961,7 @@ fn restart(bar: HWND) {
 }
 
 fn on_destroy(bar: HWND) {
+    crate::front_panel::leave();
     crate::skins::set(None);
     bevel_winkit::dragdrop::revoke(bar);
     // The buttons' order (as dragged) for the bar that starts next (a restart, an update).
@@ -7040,7 +7050,12 @@ unsafe extern "system" fn bar_proc(bar: HWND, msg: u32, wparam: WPARAM, lparam: 
     let ours = || with_app(|app| app.ours).unwrap_or(false);
     if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_CAPTURECHANGED) {
         let (x, y) = point(lparam);
-        if crate::workplace::pointer(bar, msg, x, y) { return 0; }
+        let pointer = with_app(|a| a.bar_style.shell()).and_then(|shell| match shell {
+            theme::Shell::Workplace => Some(crate::workplace::pointer as fn(HWND,u32,i32,i32) -> bool),
+            theme::Shell::Cde => Some(crate::front_panel::pointer as fn(HWND,u32,i32,i32) -> bool),
+            _ => None,
+        });
+        if pointer.is_some_and(|p| p(bar,msg,x,y)) { return 0; }
     }
     // The person's environment changed (an installer set a variable or added to PATH): taken in for
     // the programs the bar starts from now on, as Explorer takes it in (GitHub issue 82). The message

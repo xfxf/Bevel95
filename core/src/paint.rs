@@ -36,6 +36,7 @@ pub enum ScrollArrow {
 #[derive(Clone, Debug, Default)]
 pub struct Bar {
     pub center: crate::warp::State,
+    pub front: crate::cde::State,
     pub start_pressed: bool,
     pub tasks: Vec<Task>,
     /// The notification icons, left to right (`None`: a program gave no picture; its slot
@@ -156,7 +157,7 @@ pub fn live_icon_boxes(theme: &Theme, fonts: &Fonts, width: i32, bar: &Bar) -> V
         crate::theme::BarStyle::Seven => crate::seven_bar::live_icon_boxes(fonts, width, bar),
         crate::theme::BarStyle::Vista => crate::vista::live_icon_boxes(fonts, width, bar),
         // 3.1 has no bar (its theme is the 95 look's in 16 colors, `theme::bar_theme`).
-        crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 => Vec::new(),
+        crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 | crate::theme::BarStyle::Cde => Vec::new(),
     }
 }
 
@@ -189,6 +190,7 @@ pub fn bar_layout(theme: &Theme, fonts: &Fonts, width: i32, bar: &Bar) -> BarLay
         crate::theme::BarStyle::Xp => return crate::xp::bar_layout(theme, fonts, width, bar),
         crate::theme::BarStyle::Seven => return crate::seven_bar::bar_layout(fonts, width, bar),
         crate::theme::BarStyle::Vista => return crate::vista::bar_layout(fonts, width, bar),
+        crate::theme::BarStyle::Cde => return crate::cde::layout(width),
         crate::theme::BarStyle::Warp4 => return crate::warp::Center::new(width,bar.tray.len(),bar.tasks.len(),&bar.center.prefs).layout,
         crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => {}
     }
@@ -205,6 +207,7 @@ pub fn paint_bar(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, bar: &Bar) 
         crate::theme::BarStyle::Xp => return crate::xp::paint_bar(fb, theme, fonts, bar),
         crate::theme::BarStyle::Seven => return crate::seven_bar::paint_bar(fb, fonts, bar),
         crate::theme::BarStyle::Vista => return crate::vista::paint_bar(fb, fonts, bar),
+        crate::theme::BarStyle::Cde => return crate::cde::paint(fb,fonts,&bar.front),
         crate::theme::BarStyle::Warp4 => return crate::warp::paint(fb,fonts,bar,&bar.center),
         crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => {}
     }
@@ -680,6 +683,7 @@ fn menu_glyph(fb: &mut Framebuffer, glyph: MenuGlyph, x: i32, y: i32, color: u32
 pub struct Menu {
     /// A Workplace Shell panel uses the measured WarpCenter lettering.
     pub workplace: bool,
+    pub presentation: crate::panel::Presentation,
     pub entries: Vec<MenuEntry>,
     pub hover: Option<usize>,
     /// Underline the access keys. Windows 95 always did; Windows 2000 only when the menu
@@ -939,6 +943,9 @@ pub fn layout_menu(theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, 
 }
 
 fn layout_menu_with(theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, max_height: i32) -> MenuLayout {
+    if theme.bar_style.shell()==crate::theme::Shell::Cde && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
+        return crate::cde::menu::layout(fonts,menu,max_height);
+    }
     if theme.bar_style.shell()==crate::theme::Shell::Workplace && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
         return crate::warp::menu::layout(fonts,menu,max_height);
     }
@@ -1242,6 +1249,7 @@ fn paint_scrolled(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, menu: &Men
     let showing: Vec<usize> =
         (0..layout.rects.len().min(menu.entries.len())).filter(|&i| layout.shown_rect(i).is_some()).collect();
     let part = Menu {
+        presentation: menu.presentation,
         workplace: menu.workplace,
         entries: showing.iter().filter_map(|&i| menu.entries.get(i).cloned()).collect(),
         hover: menu.hover.and_then(|h| showing.iter().position(|&i| i == h)),
@@ -1422,6 +1430,9 @@ const XP_MENU_WHITE: u32 = 0xFFFF_FFFF;
 const XP_MENU_LINE: u32 = 0xFFAC_A899;
 
 fn paint_menu_with(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, layout: &MenuLayout) {
+    if theme.bar_style.shell()==crate::theme::Shell::Cde && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
+        return crate::cde::menu::paint(fb,fonts,menu,layout);
+    }
     if theme.bar_style.shell()==crate::theme::Shell::Workplace && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
         return crate::warp::menu::paint(fb,fonts,menu,layout);
     }

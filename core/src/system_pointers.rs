@@ -138,7 +138,7 @@ pub const fn set_for(era: Era, style: BarStyle) -> Set {
         // Vista (2026-12-09): 7's set, borrowed (Vista's own pointers not cut from its PC yet).
         (BarStyle::Seven | BarStyle::Vista, _) => Set::Win7,
         (BarStyle::Win31, _) => Set::Win31,
-        (BarStyle::Warp4, _) => Set::Win2000,
+        (BarStyle::Warp4 | BarStyle::Cde, _) => Set::Win2000,
         (BarStyle::Classic, Era::Win95) => Set::Win95,
         (BarStyle::Classic, Era::Win98) => Set::Win98,
         (BarStyle::Classic, Era::Win2000) => Set::Win2000,

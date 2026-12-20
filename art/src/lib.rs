@@ -16,6 +16,10 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+/// CDE control artwork, see core/tests/cut_cde.rs.
+pub const CDE_FONT: &str = include_str!("../assets/cde/cde.font");
+pub const CDE: &[u8] = include_bytes!("../assets/cde/front.idx");
+
 /// IBM OS/2 Warp 4 Workplace Shell resources (see core/tests/cut_warp4.rs).
 pub mod warp4 {
     pub const SPRITES: &[u8] = include_bytes!("../assets/warp4/workplace.idx");

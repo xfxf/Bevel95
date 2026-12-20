@@ -1094,6 +1094,7 @@ fn selection_targets(view: &Desktop) -> Vec<Target> {
 fn places_file(shell: bevel_core::theme::Shell) -> std::path::PathBuf {
     crate::log::data_dir().join(match shell {
         bevel_core::theme::Shell::Workplace => "desktop-warp4.txt",
+        bevel_core::theme::Shell::Cde => "desktop-cde.txt",
         _ => "desktop.txt",
     })
 }
@@ -1569,6 +1570,7 @@ fn rebuild(hwnd: HWND, force: bool) {
             }
             let read = look.picture.as_ref().and_then(|g| g.picture.as_deref());
             let background = match look.theme.bar_style.shell() {
+                bevel_core::theme::Shell::Cde => Some(bevel_core::cde::ground(size.0,size.1,0)),
                 bevel_core::theme::Shell::Workplace => Some(bevel_core::warp::ground(size.0,size.1)),
                 _ => bevel_core::display::background_on(&look.theme, &look.background, read, &screens, size.0, size.1),
             };

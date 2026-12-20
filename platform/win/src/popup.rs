@@ -77,7 +77,7 @@ const WM_MENU_GLASS: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP +
 /// What a menu is for, which decides what choosing an entry does.
 #[derive(Clone, Debug)]
 pub enum Kind {
-    Panel(crate::workplace::Panel, bool),
+    Panel(bevel_core::panel::Panel, bool),
     /// The bar's right-click menu: entries are `bar_menu` entries (first: right-clicked on the
     /// clock, so it starts with Adjust Date/Time; second: a newer version was known when it
     /// opened, so it starts with "Updated version available!", brief 125; third: under the 7
@@ -515,6 +515,7 @@ static DESKTOP_UNDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 /// Opens the right-click menu of Bevel95's desktop for a click at screen point (x, y).
 pub fn open_desktop_menu(bar: HWND, x: i32, y: i32) {
+    if crate::front_panel::active(){return crate::front_panel::workspace(bar,x,y,false);}
     if crate::workplace::active(){return crate::workplace::context(bar,x,y,None);}
     let Some(era) = with_app(|app| app.era) else {
         return;
@@ -574,6 +575,7 @@ pub fn window_list_open() -> Option<Vec<u64>> {
 /// Opens the Start menu above the Start button. Opened from the keyboard, Windows 2000 also
 /// underlines the access keys (Windows 95 and 98 always do).
 pub fn open_start(bar: HWND, by_keyboard: bool) {
+    if crate::front_panel::active(){return crate::front_panel::open(bar);}
     if crate::workplace::active(){return crate::workplace::open(bar,bevel_core::warp::Tool::Menu);}
     // The keyboard hook posts a separate command. Keep the click distribution mouse-only.
     let input = if by_keyboard { None } else { perf::input_start() };
@@ -805,7 +807,7 @@ fn seven_look(kind: &Kind, style: MenuStyle, menu: &mut Menu) -> MenuStyle {
     seven
 }
 
-pub fn panel(bar:HWND,p:crate::workplace::Panel,x:i32,y:i32,start:bool) {
+pub fn panel(bar:HWND,p:bevel_core::panel::Panel,x:i32,y:i32,start:bool) {
     let menu=p.menu();
     open_root(bar,Kind::Panel(p,start),menu,MenuStyle::Popup,At::Point(x,y));
 }
@@ -1062,8 +1064,8 @@ fn submenu_of(level: usize, index: usize) -> Option<(Kind, Menu, MenuStyle)> {
         let xp_cascade = matches!(parent.kind, Kind::XpStart(..)) || parent.style == MenuStyle::XpCascade;
         let want = match &parent.kind {
             Kind::Panel(p,_) => match p.command(index)? {
-                crate::workplace::Command::Child(child)=>Want::Ready(Kind::Panel(child.clone(),false),child.menu(),MenuStyle::Popup),
-                crate::workplace::Command::Programs=>Want::Folder(Tree::Programs,Vec::new(),app.start_programs.clone()),
+                bevel_core::panel::Command::Child(child)=>Want::Ready(Kind::Panel(child.clone(),false),child.menu(),MenuStyle::Popup),
+                bevel_core::panel::Command::Programs=>Want::Folder(Tree::Programs,Vec::new(),app.start_programs.clone()),
                 _=>return None,
             },
             Kind::BarMenu(clock, newer, seven) if bar_menu::entry_in(app.era, *clock, *newer, *seven, index) == Some(BarEntry::Bevel95) => {
@@ -1872,6 +1874,7 @@ enum Action {
     Tool(bevel_core::warp::Tool),
     Tray(usize),
     CenterEdit(bevel_core::warp::trays::Edit),
+    Front(bevel_core::cde::menu::Action),
     BrowsePin,
     /// A command of the bar's menu; true if Shift was held.
     BarCommand(BarCommand, bool),
@@ -1925,11 +1928,12 @@ fn choose(level: usize, index: usize) {
     }
     let action = match kind {
         Kind::Panel(p,_) => {
-            use crate::workplace::Command as C;
+            use bevel_core::panel::Command as C;
             match p.command(index) {
                 Some(C::Bar(c))=> Action::BarCommand(*c,false),
                 Some(C::Desktop(c,t))=>Action::Desktop(*c,*t),
                 Some(C::Theme(i))=>Action::Theme(*i),
+                Some(C::Front(a))=>Action::Front(*a),
                 Some(C::Window(id))=>Action::Window(*id),
                 Some(C::Shortcut(target))=>Action::Open(target.clone()),
                 Some(C::Tray(i))=>Action::Tray(*i),
@@ -2228,6 +2232,7 @@ fn choose(level: usize, index: usize) {
     let bar = BAR_HWND.load(Ordering::SeqCst) as HWND;
     match action {
         // A bar command: close (focus back where it was), then let the bar carry it out.
+        Action::Front(action)=>{close(true);crate::front_panel::execute(bar,action);}
         Action::CenterEdit(edit)=>{close(true);crate::workplace::change(edit);}
         Action::BrowsePin=>{close(true);crate::workplace::browse();}
         Action::Tray(i)=>{close(true);crate::workplace::select(i);}

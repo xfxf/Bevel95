@@ -797,6 +797,7 @@ impl Desktop {
     /// icons).
     fn with_own(&self, files: Vec<Item>) -> Vec<Item> {
         let on = |s: &System| !self.taken_off.contains(s.id());
+        if self.shell == crate::theme::Shell::Cde && self.host == Host::Desktop { return files; }
         if self.shell == crate::theme::Shell::Workplace && self.host == Host::Desktop {
             return crate::warp::OBJECTS.iter().map(|&(s,name,_)|Item {
                 name: name.into(), ..Item::system_in(s,self.era)

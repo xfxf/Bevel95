@@ -511,6 +511,21 @@ mod sixteen_cases;
 #[path = "twofiftysix_cases/mod.rs"]
 mod twofiftysix_cases;
 
+mod cde;
+fn cde_cases()->Vec<Case>{
+    let t=&bevel_core::cde::THEME;
+    let fonts=Fonts{regular:&load_font(t,false),bold:&load_font(t,true)};
+    let desktop=cde::desktop(&fonts);
+    let links=cde::popup(&fonts,&bevel_core::cde::menu::drawer(&cde::sample(),0),Some(1));
+    let manager=cde::popup(&fonts,&bevel_core::cde::menu::manager(),None);
+    vec![
+        Case{name:"cde-links",file:"cde/full.png",regions:vec![region((0,0),Rect::new(64,474,203,208))],ours:links,
+             masks:vec![Rect::new(223,577,10,16)],vga:false},
+        Case{name:"cde-desktop",file:"cde/desktop.png",regions:vec![whole(&desktop,(0,0))],ours:desktop,
+             masks:vec![Rect::new(507,371,10,16)],vga:false},
+        Case{name:"cde-style-manager",file:"cde/menu.png",regions:vec![whole(&manager,(0,0))],ours:manager,masks:vec![],vga:false},
+    ]
+}
 mod warp4;
 fn warp4_cases()->Vec<Case>{
     let t=&bevel_core::warp::THEME;
@@ -528,12 +543,14 @@ fn warp4_cases()->Vec<Case>{
 }
 
 fn cases() -> Vec<Case> {
+    if std::env::var("BEVEL95_CASE").is_ok_and(|v|v.starts_with("cde")) {return cde_cases();}
     if std::env::var("BEVEL95_CASE").is_ok_and(|v|v.starts_with("warp4")) {return warp4_cases();}
     let (r95, b95) = (load_font(&WIN95, false), load_font(&WIN95, true));
     let f95 = Fonts { regular: &r95, bold: &b95 };
     let (r2k, b2k) = (load_font(&WIN2000, false), load_font(&WIN2000, true));
     let f2k = Fonts { regular: &r2k, bold: &b2k };
     let mut out = warp4_cases();
+    out.extend(cde_cases());
 
     // Windows 95 taskbar: Control Panel active, two more apps, the clock. Icons masked.
     let (ours, _) = bar(

@@ -3694,3 +3694,38 @@ Those additional images check regressions. They do not have independent OS/2 ref
 The wallpaper behind occlusions is reconstructed from adjacent texture. Other aspect ratios keep
 the logo proportional. Missing letters use the kit fonts. Programs and file dialogs keep their
 Windows layouts and button order. The menu, tray and object actions map to local Windows facilities.
+
+## Motif and CDE
+
+The 96 DPI target is the English [Solaris 9 CDE 1.5 capture set](https://guidebookgallery.org/screenshots/cde15solaris9).
+The [Front Panel tour](https://docs.oracle.com/cd/E19455-01/806-1360/6jalch31b/index.html)
+and [control menus](https://docs.oracle.com/cd/E19455-01/806-1360/frontpanelusing-11/index.html)
+describe which program a control starts, what belongs in its subpanel, and which controls move together.
+
+Run `tools/fetch-refs.ps1` and set `BEVEL95_CASE=cde` for `cargo compare-refs`.
+The following measurements use logical pixels at 1×.
+
+* [Desktop](https://guidebookgallery.org/pics/gui/desktop/empty/cde15solaris9-1-1.png)
+  covers 1024 × 768. The only mask is the pointer at (507,371), 10 × 16. The
+  wallpaper repeats every 113 × 88. The Front Panel starts at (40,682) and measures
+  953 × 86. The test sets the date, time and meters to the values shown. The live
+  clock hands rotate independently. The meters show processor utilization and system
+  volume space used. Narrow screens compress the panel horizontally.
+* [Style Manager](https://guidebookgallery.org/pics/gui/settings/menu/cde15solaris9-2-1.png)
+  covers the whole 629 × 140 window with Color focused, including its frame, tools and
+  legends. It runs as a popup in Bevel95. The nine tools open the theme palette or
+  corresponding Windows settings. The menu bar and frame are decorative.
+* [Links](https://guidebookgallery.org/pics/gui/desktop/full/cde15solaris9.png) covers
+  the visible 203 × 208 portion at (64,474), with Web Browser highlighted. The
+  pointer at (223,577), 10 × 16, is excluded. The lower edge behind the panel
+  is covered by a separate golden image.
+
+The indexed art and font are rebuilt by
+`cargo test -p bevel-core --test cut_cde -- --ignored`. The extractor records individual
+pictograms, fixed legends, the backdrop tile, hand masks and glyphs. Panel placement,
+relief, input geometry, menu rows, dynamic labels and controls come from the renderers.
+The CDE shell uses shared panel commands and the existing appbar, popup and desktop hosts.
+It reserves a bottom strip including when collapsed. The Windows application layouts
+keep their own caption hit targets and keyboard behavior. The Color palette offers
+Bevel95 looks. A reference match on the three scenes above does not imply that the
+adapted menus or Windows applications match every CDE program.
