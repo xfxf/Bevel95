@@ -73,6 +73,38 @@ pub(super) fn append(out: &mut Vec<Scene>) {
         scene.blit(&popup(sub, Some(0)), x + parent.width - 2, 22 + 20 * i as i32);
         add(name, caption, scene);
     }
+    use bevel_core::{
+        paint::{Task, TaskState},
+        warp::{
+            State,
+            trays::{Edit, MODES},
+        },
+    };
+    let mut center = State::default();
+    let prefs = std::sync::Arc::make_mut(&mut center.prefs);
+    prefs.apply(Edit::Move(0, 2));
+    prefs.apply(Edit::Remove(3));
+    for ((mode, label), name) in MODES.into_iter().zip(["custom", "icons", "text", "both"]) {
+        std::sync::Arc::make_mut(&mut center.prefs).apply(Edit::Buttons(mode));
+        let tasks = ["System Editor", "Paint", "Calculator"]
+            .into_iter()
+            .zip([TaskState::Normal, TaskState::Active, TaskState::Flashing])
+            .enumerate()
+            .map(|(i, (title, state))| Task {
+                title: title.to_owned(),
+                icon: Some(center.picture(&center.pins()[i])),
+                state,
+            })
+            .collect();
+        let bar =
+            bevel_core::paint::Bar { center: center.clone(), tasks, clock: "12:06:48 PM".into(), ..Default::default() };
+        let mut f = Framebuffer::new(1024, 22, 0);
+        bevel_core::paint::paint_bar(&mut f, theme, fonts, &bar);
+        add(name, label, f);
+    }
+    add("edit-tray", "Tray icon commands", popup(&menu::configure(&center, Some(Tool::Slot(1))), Some(3)));
+    add("window-options", "Window list button settings", popup(&menu::button_options(&center.prefs), None));
+    add("schemes", "Scheme Palette", popup(&menu::schemes((era, theme.bar_style)), None));
     let mut windows = Panel::default();
     for (i, label) in ["System Editor", "Calculator", "Programs", "Desktop"].iter().enumerate() {
         windows.0.push((

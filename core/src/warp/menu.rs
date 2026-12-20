@@ -12,6 +12,8 @@ pub enum Command {
     Desktop(D, u32),
     Tool(Tool),
     Theme(usize),
+    Edit(trays::Edit),
+    Browse,
     Tray(usize),
     Window(u64),
     Shortcut(String),
@@ -265,4 +267,108 @@ pub(crate) fn paint(f: &mut Framebuffer, fonts: &Fonts, menu: &Menu, layout: &Me
             }
         }
     }
+}
+
+/// Popup entries and glyphs are shared between the actual panel and golden scenes.
+pub fn pin_list(state: &State) -> Panel {
+    let mut panel = Panel::default();
+    for (i, pin) in state.pins().iter().enumerate() {
+        let name = crate::text::escape_access_keys(pin.label());
+        panel.0.push((MenuEntry::item(&name, Some(state.picture(pin))), Command::Tool(Tool::Slot(i))));
+    }
+    panel
+}
+
+pub fn button_options(p: &Preferences) -> Panel {
+    use trays::Edit::*;
+    let mut panel = Panel::default();
+    for (mode, label) in trays::MODES {
+        panel.add(label, Command::Edit(Buttons(mode)));
+        panel.check(mode == p.buttons);
+    }
+    panel.sep();
+    panel.add("Small icons", Command::Edit(SmallIcons));
+    panel.check(p.small_icons);
+    let mut widths = Panel::default();
+    for (w, label) in [(80, "Narrow"), (130, "Normal"), (200, "Wide")] {
+        widths.add(label, Command::Edit(Width(w)));
+        widths.check(p.width == w);
+    }
+    panel.add("Button width", Command::Child(widths));
+    panel
+}
+
+pub fn configure(state: &State, hit: Option<Tool>) -> Panel {
+    use trays::Edit;
+    let p = &state.prefs;
+    let mut panel = Panel::default();
+    if let Some(t) = hit {
+        panel.add("&Open", Command::Tool(t));
+        match t {
+            Tool::Slot(i) => {
+                if i > 0 {
+                    panel.add("Move left", Command::Edit(Edit::Move(i, i - 1)));
+                }
+                if i + 1 < state.pins().len() {
+                    panel.add("Move right", Command::Edit(Edit::Move(i, i + 1)));
+                }
+                panel.add("&Remove from tray", Command::Edit(Edit::Remove(i)));
+            }
+            _ if trays::WIDGETS.iter().any(|w| w.0 == t) => panel.add("&Remove widget", Command::Edit(Edit::Toggle(t))),
+            _ => {}
+        }
+        panel.sep();
+    }
+    let mut add = Panel::default();
+    add.add("&Program or file...", Command::Browse);
+    add.sep();
+    for &(t, name) in trays::BUILTINS {
+        let pin = Pin::Builtin(t);
+        let action = if state.pins().contains(&pin) {
+            Command::None
+        } else {
+            Command::Edit(Edit::Add(vec![pin.clone()], usize::MAX))
+        };
+        add.0.push((
+            MenuEntry { disabled: matches!(action, Command::None), ..MenuEntry::item(name, Some(state.picture(&pin))) },
+            action,
+        ));
+    }
+    panel.add("&Add to tray", Command::Child(add));
+    if !state.pins().is_empty() {
+        panel.add("Tray &contents", Command::Child(pin_list(state)));
+    }
+    panel.add("Restore this tray", Command::Edit(Edit::ResetTray));
+    panel.sep();
+    let mut widgets = Panel::default();
+    for &(t, name) in trays::WIDGETS {
+        widgets.add(name, Command::Edit(Edit::Toggle(t)));
+        widgets.check(!p.hidden.contains(&t));
+    }
+    widgets.sep();
+    widgets.add("Restore widgets", Command::Edit(Edit::ResetWidgets));
+    panel.add("Wi&dgets", Command::Child(widgets));
+    panel.add("Window list &buttons", Command::Child(button_options(p)));
+    panel
+}
+
+/// The Scheme Palette presents each scheme using its own face and title colours.
+pub fn schemes(current: (crate::theme::Era, BarStyle)) -> Panel {
+    let mut p = Panel::default();
+    for (i, &(era, style)) in crate::theme::LOOKS.iter().enumerate() {
+        let t = crate::theme::bar_theme(era, crate::theme::Depth::TrueColor, style);
+        let mut swatch = Framebuffer::new(16, 16, t.colors.desktop);
+        let r = Rect::new(2, 2, 12, 12);
+        swatch.fill(r, t.colors.face);
+        raised(&mut swatch, r, false);
+        swatch.fill(Rect::new(4, 4, 8, 3), t.colors.captions.map_or(t.colors.menu_highlight, |v| v[0][0]));
+        if (era, style) == current {
+            swatch.frame(Rect::new(0, 0, 16, 16), BLACK, BLACK);
+        }
+        let label = crate::theme::look_title(era, style);
+        let name = if (era, style) == current { format!("{label} (current)") } else { label.to_owned() };
+        let icon = Icon { width: 16, height: 16, pixels: swatch.pixels };
+        p.0.push((MenuEntry::item(&name, Some(icon)), Command::Theme(i)));
+    }
+    p
 }

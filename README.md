@@ -66,13 +66,17 @@ session with `cargo test -p bevel95 --bin bevel95 -- --ignored --exact skins::te
 Choose **OS/2 Warp 4** in Settings > Theme. WarpCenter reserves the top of the main screen.
 Use **OS/2 > Programs** for installed applications, the window button or a middle click on the
 desktop for the Window List, and the tray button for System, Applications, Desktop or My shortcuts.
-The last menu uses the Quick Launch folder. Right-click WarpCenter for properties or to change
-themes. Right-click the desktop to create, sort or arrange objects. A shadow is a Windows shortcut.
+My shortcuts reads the Quick Launch folder. Right-click WarpCenter for **Scheme Palette** or
+**Add to tray**. Drop files or programs onto a tray, drag between slots to reorder, or right-click
+a shortcut to move or remove it. Removing a shortcut leaves its target alone. **Widgets** hides
+or restores individual controls. **Window list buttons** offers the stock menu-only layout or
+XCenter-style icons, titles or both, with adjustable button widths and icon sizes.
+ Right-click the desktop to create, sort or arrange objects. A shadow is a Windows shortcut.
 Lockup uses Windows lock and Shut down opens the confirmation dialog.
 
 This is a visual adaptation of the Workplace Shell. Drives, folders, the Shredder and programs use
 the host file system, Recycle Bin and Windows applications. Get Netscape Navigator opens the
-bundled browser. The meter shows the Windows system volume. Trays use preset layouts.
+bundled browser. The meter shows the Windows system volume. The three trays and widget preferences are saved in `warpcenter.txt`.
 The [reference checks](docs/theme-spec.md#os2-warp-4) cover the English desktop, launcher
 and dialog frame. Windows programs retain their own commands and control positions.
 

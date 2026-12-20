@@ -2586,7 +2586,7 @@ pub fn paint(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, p: &Properties,
                 }
                 paint_list_field(fb, theme, font, p, list, field, enabled, keys);
             };
-            group_box(fb, c, font, g.look_group, "Look", false);
+            group_box(fb, c, font, g.look_group, theme.bar_style.shell().appearance(), false);
             labelled(fb, Part::LookList, g.look_field);
             if p.language.is_some() {
                 labelled(fb, Part::LanguageList, language_field(p));

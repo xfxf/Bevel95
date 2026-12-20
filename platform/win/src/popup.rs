@@ -1871,6 +1871,8 @@ fn deepest() -> Option<usize> {
 enum Action {
     Tool(bevel_core::warp::Tool),
     Tray(usize),
+    CenterEdit(bevel_core::warp::trays::Edit),
+    BrowsePin,
     /// A command of the bar's menu; true if Shift was held.
     BarCommand(BarCommand, bool),
     /// The Theme menu's entry (`bevel_core::theme::LOOKS`).
@@ -1931,6 +1933,8 @@ fn choose(level: usize, index: usize) {
                 Some(C::Window(id))=>Action::Window(*id),
                 Some(C::Shortcut(target))=>Action::Open(target.clone()),
                 Some(C::Tray(i))=>Action::Tray(*i),
+                Some(C::Edit(edit))=>Action::CenterEdit(edit.clone()),
+                Some(C::Browse)=>Action::BrowsePin,
                 Some(C::Tool(t))=>Action::Tool(*t),
                 _=>return,
             }
@@ -2224,6 +2228,8 @@ fn choose(level: usize, index: usize) {
     let bar = BAR_HWND.load(Ordering::SeqCst) as HWND;
     match action {
         // A bar command: close (focus back where it was), then let the bar carry it out.
+        Action::CenterEdit(edit)=>{close(true);crate::workplace::change(edit);}
+        Action::BrowsePin=>{close(true);crate::workplace::browse();}
         Action::Tray(i)=>{close(true);crate::workplace::select(i);}
         Action::Tool(t)=>{close(true);crate::workplace::open(bar,t);}
         Action::BarCommand(command, shift) => {

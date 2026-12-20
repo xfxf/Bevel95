@@ -589,7 +589,7 @@ pub struct App {
     /// and the one Windows had in front at that press, for the click at its release.
     press_front: Option<(Option<u64>, Option<u64>)>,
     /// Where things were last drawn (1× pixels), to find what a click hit.
-    layout: Option<BarLayout>,
+    pub(crate) layout: Option<BarLayout>,
     /// The task buttons as last drawn (each one's windows, in `groups`' order then): a click finds
     /// the button drawn where it landed among the buttons now (`tasks::shown_target`).
     shown_tasks: Vec<Vec<u64>>,
@@ -931,6 +931,8 @@ impl App {
         let r = self.bar_scale().rect(r);
         Rect::new(self.placed.left + r.x, self.placed.top + r.y, r.w, r.h)
     }
+
+    pub(crate) fn task_pressed(&self) -> bool { self.press.is_some() }
 
     /// Screen position of task button `index`'s top-left corner (if it is on the row shown).
     pub fn button_position(&self, index: usize) -> Option<(i32, i32)> {
@@ -1515,6 +1517,7 @@ pub fn run() -> u32 {
     crate::start_failure::bar_showed();
     // Windows' Quick Launch folder, read on a thread of its own (and again when it changes).
     quick_launch::start(bar);
+    crate::workplace::start(bar);
     // The check for a new version (brief 125): its thread asks a little later, never now.
     crate::update_check::start(settings.update_check);
     // The look's mouse pointers, now that the bar shows (and from then on at every tick: `sync_pointers`).
@@ -4951,6 +4954,7 @@ fn sync_skins() {
 
 fn tick(bar: HWND) {
     sync_skins();
+    crate::workplace::poll();
     // Bevel95's own window resources: logged every ten minutes, warned about past 2,000.
     bevel_winkit::log::watch_gui_resources();
     // An Aero Peek whose pointer left unnoticed ends (no full-screen surface stays without its cause).
@@ -5600,7 +5604,7 @@ fn paint_bar(bar: HWND) {
                 .position(|(key, _)| *key == POWER_KEY)
                 .filter(|_| app.battery_percent)
                 .and_then(|i| Some((i, bevel_core::status::percent_text(&app.power)?))),
-            center: app.center,
+            center: app.center.clone(),
             row: app.task_row,
             scroll_pressed: app.scroll_pressed,
             quick_launch: if app.quick_launch_on() {
@@ -6949,6 +6953,7 @@ fn restart(bar: HWND) {
 
 fn on_destroy(bar: HWND) {
     crate::skins::set(None);
+    bevel_winkit::dragdrop::revoke(bar);
     // The buttons' order (as dragged) for the bar that starts next (a restart, an update).
     save_task_order();
     // The Monitor Lines go first, for good: nothing of them outlives the bar's window (a file job
