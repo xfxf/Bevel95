@@ -3673,3 +3673,24 @@ Measured at 96 DPI on the Windows 7 Reference PCs (window pixels, the frame 8 wi
   Switch User, Log off, Restart, (Sleep), Hibernate, Shut Down.
 - **Run**: 413 x 210 at (8, 356) (4 above the bar's top at 570): Windows 7's Run's client, two rows higher in the window.
 - **The Start menu's arrow menu**: Switch User, Log Off, Lock | Restart | Sleep, Hibernate, Shut Down.
+## OS/2 Warp 4
+
+The 96 DPI target is the [English Warp 4 capture set at GUIdebook](https://guidebookgallery.org/screenshots/os2warp4/).
+Run `tools/fetch-refs.ps1`, set `$env:BEVEL95_CASE = "warp4"` and run `cargo compare-refs`.
+The comparison sheets under `private/reference/refs/out` show the original, the rendering and
+the differences in red. The opt-in `cargo test -p bevel-core --test cut_warp4 -- --ignored`
+rebuilds the indexed art and the small font from those captures. The originals stay private.
+
+* The 640 × 480 desktop includes the selected Shredder, all seven objects, the 22-row WarpCenter,
+  its System tray, HPFS meter and clock. Only the 11 × 19 mouse pointer rectangle is excluded.
+* The application-manager capture checks the whole bar and the 146 × 165 open launcher, including
+  the selected item. The gallery's blank canvas outside the menu is excluded.
+* The shutdown capture checks the fixed dialog frame including the system menu glyph and Close.
+  The title lettering and client contents are excluded. Bevel retains Windows shutdown choices.
+
+These comparisons share the production painters with `core/tests/warp4`. The gallery in
+`docs/preview.html` also covers the tray choices, desktop menus, file views, settings and programs.
+Those additional images check regressions. They do not have independent OS/2 references.
+The wallpaper behind occlusions is reconstructed from adjacent texture. Other aspect ratios keep
+the logo proportional. Missing letters use the kit fonts. Programs and file dialogs keep their
+Windows layouts and button order. The menu, tray and object actions map to local Windows facilities.

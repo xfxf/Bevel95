@@ -937,6 +937,9 @@ pub fn layout_menu(theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, 
 }
 
 fn layout_menu_with(theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, max_height: i32) -> MenuLayout {
+    if theme.bar_style.shell()==crate::theme::Shell::Workplace && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
+        return crate::warp::menu::layout(menu,max_height);
+    }
     if style == MenuStyle::Win31 {
         return win31_layout(menu);
     }
@@ -1416,6 +1419,9 @@ const XP_MENU_WHITE: u32 = 0xFFFF_FFFF;
 const XP_MENU_LINE: u32 = 0xFFAC_A899;
 
 fn paint_menu_with(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, layout: &MenuLayout) {
+    if theme.bar_style.shell()==crate::theme::Shell::Workplace && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
+        return crate::warp::menu::paint(fb,menu,layout);
+    }
     if style == MenuStyle::Win31 {
         // Under the shadow's two outer corners: the desktop's silver (the menu opens on the desktop).
         fb.fill(Rect::new(0, 0, fb.width, fb.height), crate::win31::DEFAULT.desktop);

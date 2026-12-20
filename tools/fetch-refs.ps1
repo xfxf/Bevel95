@@ -15,6 +15,10 @@ $files = [ordered]@{
     "win95-rtm-taskbar-3tasks-1active-clock-640x28.png"                        = "https://guidebookgallery.org/pics/gui/system/managers/running/win95.png"
     "win95-rtm-startmenu-programs-accessories-multimedia-cutout-624x292.png"   = "https://guidebookgallery.org/pics/gui/system/managers/applicationmanager/win95-1-2.png"
     "win95-rtm-startmenu-nohighlight-cutout-164x261.png"                       = "https://guidebookgallery.org/pics/gui/system/managers/applicationmanager/win95-1-1.png"
+    "warp4\desktop.png" = "https://guidebookgallery.org/pics/gui/desktop/empty/os2warp4.png"
+    "warp4\apps.png" = "https://guidebookgallery.org/pics/gui/system/managers/applicationmanager/os2warp4-1-1.png"
+    "warp4\setup.png" = "https://guidebookgallery.org/pics/gui/settings/menu/os2warp4.png"
+    "warp4\shutdown.png" = "https://guidebookgallery.org/pics/gui/startupshutdown/shutdownwindow/os2warp4-1-1.png"
     "win95-startmenu-4level-cascade-640x480-shiftedcolors.png"                 = "http://toastytech.com/guis/win95startmenu.png"
     "win95-desktop-contextmenu-new-submenu-640x480-shiftedcolors.png"          = "http://toastytech.com/guis/win95desktop2.png"
     "win95-taskbar-contextmenu-640x480-shiftedcolors.png"                      = "http://toastytech.com/guis/win95tile.png"
@@ -47,6 +51,7 @@ $swap = @{
     "00F800" = "00FF00"; "7F0000" = "800000"; "7F007F" = "800080"
 }
 
+New-Item -ItemType Directory -Force (Join-Path $dir "warp4") | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $dir "dialogs") | Out-Null
 foreach ($name in $files.Keys) {
     $out = Join-Path $dir $name

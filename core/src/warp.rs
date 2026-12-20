@@ -4,16 +4,16 @@ use crate::theme::{BarMetrics, BarStyle, Colors, Theme, WIN2000, rgb};
 pub const THEME: Theme = Theme {
     slug: "warp4",
     bar_style: BarStyle::Warp4,
-    bar: BarMetrics { height: 32, ..WIN2000.bar },
+    bar: BarMetrics { height: 22, ..WIN2000.bar },
     colors: Colors {
-        face: rgb(0xcccccc),
-        light: rgb(0xdddddd),
-        dark_shadow: rgb(0x333333),
-        shadow: rgb(0x777777),
-        menu: rgb(0xcccccc),
-        desktop: rgb(0x315f91),
-        captions: Some([[rgb(0x002878), rgb(0x406da2), rgb(0xffffff)], [rgb(0x808080), rgb(0xb0b0b0), rgb(0xffffff)]]),
-        menu_highlight: rgb(0x000080),
+        face: rgb(0xcfcfcf),
+        light: rgb(0x828282),
+        dark_shadow: rgb(0x000000),
+        shadow: rgb(0x828282),
+        menu: rgb(0xcfcfcf),
+        desktop: rgb(0x2800aa),
+        captions: Some([[rgb(0x2800aa), rgb(0x2800aa), rgb(0xffffff)], [rgb(0x808080), rgb(0xb0b0b0), rgb(0xffffff)]]),
+        menu_highlight: rgb(0x0000aa),
         ..WIN2000.colors
     },
     ..WIN2000
@@ -48,22 +48,24 @@ pub enum Tool {
     Desktop,
     Monitor,
     OpenFolder,
+    Navigator,
+    Information,
     Shredder,
 }
 
 pub const TRAYS: &[(&str, &[Tool])] = &[
-    ("System", &[Tool::Drives, Tool::Network, Tool::Documents, Tool::Settings, Tool::Programs, Tool::Help]),
+    ("System", &[Tool::Drives, Tool::Network, Tool::Documents, Tool::Settings, Tool::Programs, Tool::Information]),
     ("Applications", &[Tool::Editor, Tool::Calculator, Tool::Paint, Tool::Web, Tool::Mail]),
     ("Desktop", &[Tool::Desktop, Tool::Windows, Tool::Shredder, Tool::Settings]),
 ];
 
 pub const OBJECTS: &[(System, &str, Tool)] = &[
+    (System::OutlookExpress, "Assistance Center", Tool::Help),
+    (System::MyNetworkPlaces, "Connections", Tool::Network),
     (System::MyComputer, "OS/2 System", Tool::Menu),
     (System::WindowsExplorer, "Programs", Tool::Programs),
-    (System::MyNetworkPlaces, "Connections", Tool::Network),
-    (System::OutlookExpress, "Assistance Center", Tool::Help),
-    (System::MyDocuments, "Information", Tool::Documents),
     (System::InternetExplorer, "WebExplorer", Tool::Web),
+    (System::MyDocuments, "Get Netscape Navigator", Tool::Navigator),
     (System::RecycleBin, "Shredder", Tool::Shredder),
 ];
 
@@ -76,33 +78,37 @@ pub struct Center {
 impl Center {
     pub fn new(width: i32, notifications: usize, tray: usize) -> Self {
         let mut tools = vec![];
-        let mut x = 3;
-        let button = |x, w| Rect::new(x, 3, w, 26);
-        let start = button(x, 48);
+        let start = Rect::new(1, 1, 40, 21);
+        let mut x = 42;
         tools.push((Tool::Menu, start));
-        x = start.right() + 2;
-        let clock = if width >= 230 { button(width - 73, 70) } else { button(width, 0) };
-        for tool in [Tool::Windows, Tool::Lock, Tool::Find, Tool::Shutdown, Tool::Tray] {
-            if x + 26 > clock.x {
-                break;
+        let clock = Rect::new(width - if width >= 310 { 91 } else { 0 }, 1, if width >= 310 { 91 } else { 0 }, 21);
+        let end = clock.x - 23;
+        let mut add = |tool, w, gap| {
+            if x + w <= end {
+                tools.push((tool, Rect::new(x, 1, w, 21)));
+                x += w + gap;
             }
-            tools.push((tool, button(x, 26)));
-            x += 27;
+        };
+        for t in [Tool::Windows, Tool::Lock, Tool::Find, Tool::Shutdown] {
+            add(t, 23, 0);
         }
-        let count = notifications.min(((clock.x - x - 56).max(0) / 19) as usize);
-        let left = clock.x - count as i32 * 19;
-        let icons = (0..count).map(|i| Rect::new(left + 19 * i as i32, 8, 16, 16)).collect();
-        let well = button(left, (width - left).max(0));
-        x += 4;
+        if width >= 530 {
+            add(Tool::Monitor, 177, 1);
+        }
+        add(Tool::Tray, 22, 1);
+        let well = Rect::new(x, 1, (end - 1 - x).max(0), 21);
+        x += 1;
         for &tool in TRAYS[tray % TRAYS.len()].1 {
-            if x + 26 > left {
+            if x + 22 >= well.right() {
                 break;
             }
-            tools.push((tool, button(x, 26)));
-            x += 27;
+            tools.push((tool, Rect::new(x, 2, 22, 19)));
+            x += 23;
         }
-        if x + 72 < left {
-            tools.push((Tool::Monitor, button(left - 70, 66)));
+        let count = notifications.min(((well.right() - x).max(0) / 19) as usize);
+        let icons = (1..=count).rev().map(|i| Rect::new(well.right() - 19 * i as i32, 3, 16, 16)).collect();
+        if end >= start.right() {
+            tools.push((Tool::Help, Rect::new(end, 1, 22, 21)));
         }
         if clock.w > 0 {
             tools.push((Tool::Clock, clock));
@@ -135,244 +141,6 @@ impl Center {
     }
 }
 
-fn relief(f: &mut Framebuffer, r: Rect, face: u32, down: bool) {
-    let c = THEME.colors;
-    f.fill(r, face);
-    let (a, b) = if down { (c.shadow, c.highlight) } else { (c.highlight, c.shadow) };
-    f.frame(r, a, b);
-}
-
-const NAVY: u32 = rgb(0x002269);
-const BLUE: u32 = rgb(0x3289cd);
-const WHITE: u32 = rgb(0xffffff);
-const GOLD: u32 = rgb(0xffcc40);
-const INK: u32 = rgb(0x171717);
-
-/// Small pixel drawings shared by the WarpCenter and the desktop objects.
-fn symbol(f: &mut Framebuffer, tool: Tool, x: i32, y: i32) {
-    use Tool::*;
-    let r = |a, b, w, h| Rect::new(x + a, y + b, w, h);
-    match tool {
-        Calculator | Editor | Paint | Web | Mail => {
-            let file = match tool {
-                Calculator => "calculator.exe",
-                Editor => "notepad.exe",
-                Paint => "paint.exe",
-                Web => "explorer-web.exe",
-                _ => "mail.exe",
-            };
-            if let Some(program) = crate::programs::OWN_PROGRAMS.iter().find(|p| p.file == file) {
-                f.draw_icon(&(program.icon)(THEME.era).square(18), x + 1, y + 1);
-            } else {
-                relief(f, r(1, 2, 18, 16), BLUE, false);
-            }
-        }
-        Shredder => f.draw_icon(&object(System::RecycleBin, false).square(18), x + 1, y + 1),
-        Settings => {
-            relief(f, r(1, 2, 18, 16), rgb(0x8091a0), false);
-            for i in 0..3 {
-                f.hline(x + 3, y + 5 + i * 5, 14, INK);
-                relief(f, r(4 + i * 4, 3 + i * 5, 4, 5), WHITE, false);
-            }
-        }
-        Drives | Network | Desktop | Windows | Monitor => {
-            for d in if matches!(tool, Network | Windows) { &[0, 5][..] } else { &[2][..] } {
-                let b = r(*d, *d, 15, 13);
-                relief(f, b, rgb(0xbfbfbf), false);
-                f.fill(b.inset(2, 2, 2, 2), NAVY);
-                f.fill(b.inset(3, 3, 3, 4), if tool == Network { rgb(0x00a0a0) } else { BLUE });
-                f.hline(x + d + 3, y + d + 13, 9, INK);
-            }
-        }
-        Find => {
-            for i in 0..9 {
-                f.fill(r(10 + i, 10 + i, 3, 3), INK);
-            }
-            for i in 0i32..13 {
-                let w = match (i - 6).abs() {
-                    6 => 5,
-                    5 => 9,
-                    4 => 11,
-                    _ => 13,
-                };
-                f.fill(r(7 - w / 2, 1 + i, w, 1), NAVY);
-                if i > 0 && i < 12 {
-                    f.fill(r(8 - w / 2, 1 + i, w - 2, 1), rgb(0x89e3f4));
-                }
-            }
-            f.fill(r(4, 4, 4, 2), WHITE);
-        }
-        Lock => {
-            f.frame(r(5, 1, 10, 12), WHITE, INK);
-            f.frame(r(6, 2, 8, 10), INK, WHITE);
-            relief(f, r(2, 8, 16, 11), GOLD, false);
-            f.fill(r(9, 10, 3, 5), INK);
-        }
-        Shutdown => {
-            relief(f, r(2, 2, 16, 16), rgb(0xb81014), false);
-            f.fill(r(5, 9, 10, 3), WHITE);
-        }
-        Tray => {
-            for i in 0..3 {
-                relief(f, r(2, 2 + i * 5, 16, 5), BLUE, false);
-            }
-            for i in 0..5 {
-                f.hline(x + 6 + i, y + 14 + i, 9 - i * 2, INK);
-            }
-        }
-        _ => {
-            let face = match tool {
-                Help => rgb(0xb24253),
-                Programs => rgb(0x388456),
-                Menu => BLUE,
-                _ => GOLD,
-            };
-            relief(f, r(1, 2, 9, 6), face, false);
-            relief(f, r(1, 5, 18, 13), face, false);
-            f.fill(r(4, 6, 13, 8), WHITE);
-            for j in 0..3 {
-                f.hline(x + 5, y + 7 + j * 2, 8 - j, NAVY);
-            }
-            relief(f, r(2, 11, 17, 7), face, false);
-        }
-    }
-}
-
-pub fn object(system: System, selected: bool) -> Icon {
-    let mut f = Framebuffer::new(32, 32, 0);
-    let tool = OBJECTS.iter().find(|(s, _, _)| *s == system).map_or(Tool::Programs, |o| o.2);
-    if system == System::RecycleBin {
-        relief(&mut f, Rect::new(5, 10, 22, 18), rgb(0x989898), false);
-        relief(&mut f, Rect::new(8, 2, 16, 12), WHITE, false);
-        for i in 0..6 {
-            f.vline(9 + i * 2, 20, 11, WHITE);
-        }
-        f.fill(Rect::new(5, 14, 22, 5), NAVY);
-    } else {
-        let mut small = Framebuffer::new(21, 21, 0);
-        symbol(&mut small, tool, 0, 0);
-        for y in 0..31 {
-            for x in 0..31 {
-                f.set(x, y, small.get(x * 2 / 3, y * 2 / 3));
-            }
-        }
-    }
-    if selected {
-        f.frame(Rect::new(0, 0, 32, 32), WHITE, WHITE);
-    }
-    Icon { width: 32, height: 32, pixels: f.pixels }
-}
-
-#[derive(Clone, Copy, Default, Debug)]
-pub struct State {
-    pub tray: usize,
-    pub pressed: Option<Tool>,
-    pub memory_load: u32,
-}
-
-pub fn paint(f: &mut Framebuffer, fonts: &Fonts, bar: &Bar, state: State) -> BarLayout {
-    let center = Center::new(f.width, bar.tray.len(), state.tray);
-    let c = THEME.colors;
-    relief(f, Rect::new(0, 0, f.width, 32), c.face, false);
-    for &(t, r) in &center.tools {
-        let down = state.pressed == Some(t);
-        let d = i32::from(down);
-        relief(f, r, c.face, down);
-        let x = r.x + 3 + d;
-        let y = r.y + 3 + d;
-        match t {
-            Tool::Menu => {
-                for i in 0..20 {
-                    f.hline(x, y + i, 42, rgb(0x001040 + 0x20205 * (19 - i) as u32));
-                }
-                fonts.bold.draw(f, x + 8, y + 3, "OS/2", WHITE);
-            }
-            Tool::Clock => {
-                relief(f, r.inset(1, 1, 1, 1), INK, true);
-                fonts.bold.draw_clipped(
-                    f,
-                    r.right() - 2,
-                    x + ((r.w - 6 - fonts.bold.measure(&bar.clock)) / 2).max(0),
-                    y + 3,
-                    &bar.clock,
-                    rgb(0x83ff65),
-                );
-            }
-            Tool::Monitor => {
-                relief(f, r.inset(1, 1, 1, 1), INK, true);
-                fonts.regular.draw(f, x + 2, y, &format!("RAM {}%", state.memory_load), WHITE);
-                for i in 0..20 {
-                    f.fill(
-                        Rect::new(x + 3 * i, y + 15, 2, 4),
-                        if i * 5 < state.memory_load as i32 { rgb(0x40da80) } else { rgb(0x405050) },
-                    );
-                }
-            }
-            _ => symbol(f, t, x, y),
-        }
-    }
-    for (rect, icon) in center.layout.tray.iter().zip(&bar.tray) {
-        if let Some(icon) = icon {
-            f.draw_icon(&icon.square(16), rect.x, rect.y);
-        }
-    }
-    center.layout
-}
-
-/// A woven ground and a two-colour sweeping wave, drawn once per desktop size.
-pub fn ground(w: i32, h: i32) -> Framebuffer {
-    let mut f = Framebuffer::new(w, h, THEME.colors.desktop);
-    for y in 0..h {
-        let row = 0x254d80 + ((h - y) * 24 / h.max(1)) as u32 * 0x010101;
-        for x in 0..w {
-            let shade = (((x ^ y) & 3) + ((x * 31 + y * 17) % 7)) as u32;
-            f.set(x, y, rgb(row + shade * 0x010101));
-        }
-    }
-    let span = (w * 2 / 3).min(h).max(1);
-    for x in 0..span {
-        let u = x as f64 / span as f64;
-        let wave = ((u * 2. - 1.) * std::f64::consts::PI).sin();
-        let y = h / 2 + (wave * span as f64 * 0.09) as i32;
-        let a = (span as f64 * 0.064 * (1. - (u * 2. - 1.).powi(2))) as i32;
-        let x = x + (w - span) / 2;
-        for i in 0..a {
-            let k = (i * 66 / a) as u32;
-            f.set(x, y + i, rgb(0x93abbb + k * 0x010101));
-            f.set(x, y + i + a + 2, rgb(0x183987 + k * 0x010101));
-        }
-    }
-    // The logotype is part of the ground. Use a small slanted pixel alphabet
-    // so the wallpaper is independent of the installed fonts.
-    let letters = [
-        [14, 17, 17, 17, 17, 17, 14],
-        [15, 16, 16, 14, 1, 1, 30],
-        [1, 1, 2, 4, 8, 16, 16],
-        [14, 17, 1, 2, 4, 8, 31],
-        [17, 17, 17, 17, 21, 21, 10],
-        [14, 17, 17, 31, 17, 17, 17],
-        [30, 17, 17, 30, 20, 18, 17],
-        [30, 17, 17, 30, 16, 16, 16],
-    ];
-    let unit = (span / 68).max(1);
-    for (i, letter) in letters.iter().enumerate() {
-        let x0 = w / 2 + (i as i32 % 4 * 6 - 12) * unit + if i < 4 { -span / 7 } else { span / 7 };
-        let y0 = h / 2 + if i < 4 { span / 26 } else { -span / 7 };
-        for depth in (0..=unit).rev() {
-            for y in 0..7 * unit {
-                let shade =
-                    if depth > 0 { rgb(0x0c2748) } else { rgb(0xf5f8ff - 0x010101 * (y * 70 / (7 * unit)) as u32) };
-                for x in 0..5 * unit {
-                    if letter[(y / unit) as usize] & (16 >> (x / unit)) != 0 {
-                        f.set(x0 + x + (7 * unit - y) / 3 + depth, y0 + y + depth, shade);
-                    }
-                }
-            }
-        }
-    }
-    f
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,35 +161,300 @@ mod tests {
     }
 }
 
-pub fn caption(f: &mut Framebuffer, fonts: &Fonts, r: Rect, frame: &crate::window::Frame<'_>) {
-    use crate::window::TitleButton::*;
-    let face = if frame.active { rgb(0x000080) } else { rgb(0x808080) };
-    relief(f, r, face, false);
-    let left = Rect::new(r.x + 1, r.y + 1, r.h - 2, r.h - 2);
-    relief(f, left, THEME.colors.face, false);
-    f.fill(Rect::new(left.x + 3, left.y + 7, 11, 3), INK);
-    f.hline(left.x + 3, left.y + 7, 10, WHITE);
-    let right = frame.buttons.first().map_or(r.right(), |b| b.rect.x);
-    fonts.bold.draw_clipped(f, right - 2, left.right() + 4, r.y + 2, frame.title, WHITE);
-    for button in frame.buttons {
-        let b = button.rect;
-        let d = i32::from(button.pressed);
-        let x = b.x + 4 + d;
-        let y = b.y + 3 + d;
-        let ink = if button.enabled { INK } else { THEME.colors.shadow };
-        relief(f, b, THEME.colors.face, button.pressed);
-        match button.button {
-            Minimize => f.fill(Rect::new(x, y + 6, 8, 2), ink),
-            Maximize => f.frame(Rect::new(x, y, 8, 8), ink, ink),
-            Help => {
-                fonts.bold.draw(f, x, b.y, "?", ink);
-            }
-            Close => {
-                for i in 0..8 {
-                    f.set(x + i, y + i, ink);
-                    f.set(x + i, y + 7 - i, ink);
-                }
+use crate::text::Font;
+use std::sync::LazyLock;
+pub mod menu;
+
+const BLACK: u32 = rgb(0);
+const WHITE: u32 = rgb(0xffffff);
+const GRAY: u32 = rgb(0x828282);
+const FACE: u32 = rgb(0xcfcfcf);
+const BLUE: u32 = rgb(0x0000aa);
+
+/// Indexed art, one shared palette, each image prefixed by its u16 width and height.
+static SPRITES: LazyLock<Vec<Icon>> = LazyLock::new(|| {
+    let (pal, mut bytes) = bevel_art::warp4::SPRITES.split_at(1024);
+    let mut result = Vec::new();
+    while !bytes.is_empty() {
+        let width = u16::from_le_bytes([bytes[0], bytes[1]]) as i32;
+        let height = u16::from_le_bytes([bytes[2], bytes[3]]) as i32;
+        let (image, rest) = bytes[4..].split_at((width * height) as usize);
+        let pixels = image
+            .iter()
+            .map(|&v| {
+                let i = v as usize * 4;
+                u32::from_le_bytes(pal[i..i + 4].try_into().unwrap())
+            })
+            .collect();
+        result.push(Icon { width, height, pixels });
+        bytes = rest;
+    }
+    result
+});
+
+/// Complete the sampled alphabet with the kit's stored characters for user text.
+static SMALL: LazyLock<Font> = LazyLock::new(|| {
+    let sampled = Font::parse(bevel_art::warp4::LETTERS).unwrap();
+    let mut glyphs = sampled.glyphs().to_vec();
+    // Bearings that the samples share with the adjacent cell.
+    for g in &mut glyphs {
+        if g.ch == 'h' {
+            g.ink_x += 1;
+            g.advance += 1;
+        }
+    }
+    let fallback = crate::text::ms_sans_serif();
+    for g in fallback.glyphs() {
+        if sampled.glyphs().iter().any(|s| s.ch == g.ch) {
+            continue;
+        }
+        let mut g = g.clone();
+        g.ink.resize((g.ink_w * sampled.height) as usize, false);
+        glyphs.push(g);
+    }
+    Font::new(sampled.name, false, sampled.height, sampled.ascent, glyphs).unwrap()
+});
+
+fn index(s: System) -> usize {
+    OBJECTS.iter().position(|o| o.0 == s).unwrap_or(2)
+}
+pub fn object(s: System, _selected: bool) -> Icon {
+    SPRITES[1 + 3 * index(s)].clone()
+}
+fn label(s: System) -> &'static Icon {
+    &SPRITES[2 + 3 * index(s)]
+}
+
+pub(crate) fn label_rect(s: System, cell: Rect) -> Rect {
+    let l = label(s);
+    Rect::new(cell.x + 37 - (l.width + 1) / 2, cell.y + 39, l.width, l.height)
+}
+
+pub(crate) fn selection(f: &mut Framebuffer, x: i32, y: i32) {
+    for j in -4..36 {
+        for i in -4..36 {
+            if (-2..34).contains(&i) && (-2..34).contains(&j) {
+                f.set(x + i, y + j, if (i + j) % 2 == 0 { rgb(0x7d7d7d) } else { GRAY });
+            } else if (i == -4 || i == 35 || j == -4 || j == 35) && (i + j) % 2 != 0 {
+                f.set(x + i, y + j, GRAY);
             }
         }
     }
+}
+
+pub(crate) fn paint_label(f: &mut Framebuffer, s: System, r: Rect, selected: bool) {
+    f.fill(r, if selected { GRAY } else { THEME.colors.desktop });
+    f.draw_icon(label(s), r.x, r.y);
+}
+
+/// The system objects have conventional resting places. Dragged positions still
+/// belong to the desktop's normal saved layout.
+pub(crate) fn position(s: System, area: Rect) -> (i32, i32) {
+    let (x, y) = match s {
+        System::MyComputer => (30, 42),
+        System::OutlookExpress => (30, 129),
+        System::MyNetworkPlaces => (30, 205),
+        System::WindowsExplorer => (30, 282),
+        System::InternetExplorer => (30, 359),
+        System::MyDocuments => (94, 359),
+        _ => (area.w - 98, area.h - 61),
+    };
+    (x, y)
+}
+
+pub fn ground(w: i32, h: i32) -> Framebuffer {
+    let paper = &SPRITES[0];
+    let mut f = Framebuffer::new(w, h, THEME.colors.desktop);
+    // Scale uniformly about the logo. On wide monitors repeat only the outer
+    // texture, keeping the lettering at its original aspect ratio.
+    let span = (h * 4 / 3).min(w).max(1);
+    for y in 0..h {
+        let sy = (y - (h - span * 3 / 4) / 2) * 640 / span;
+        for x in 0..w {
+            let sx = (x - (w - span) / 2) * 640 / span;
+            let edge = |v: i32, n: i32| {
+                if v < 0 {
+                    v.rem_euclid(64)
+                } else if v >= n {
+                    n - 64 + v % 64
+                } else {
+                    v
+                }
+            };
+            f.set(x, y, paper.pixels[(edge(sy, 480) * 640 + edge(sx, 640)) as usize]);
+        }
+    }
+    f
+}
+
+#[derive(Clone, Copy, Default, Debug)]
+pub struct State {
+    pub tray: usize,
+    pub pressed: Option<Tool>,
+    pub disk: Option<Disk>,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Disk {
+    pub drive: char,
+    pub filesystem: [u8; 8],
+    pub free_mb: u64,
+    pub total_mb: u64,
+}
+
+// The WarpCenter status fields use wider word spacing and tabular digits.
+static STATUS: LazyLock<Font> = LazyLock::new(|| {
+    let mut glyphs = SMALL.glyphs().to_vec();
+    for g in &mut glyphs {
+        match g.ch {
+            ' ' => g.advance = 3,
+            'P' | 'C' => g.advance = 7,
+            'r' => {
+                g.advance = 4;
+                g.ink_x = 1;
+            }
+            _ => {}
+        }
+    }
+    Font::new("WarpCenter status".into(), false, 14, 11, glyphs).unwrap()
+});
+fn meter(f: &mut Framebuffer, r: Rect, d: Disk) {
+    let fs = std::str::from_utf8(&d.filesystem).unwrap_or("").trim_end_matches('\0');
+    let x = r.x + 69;
+    let label = STATUS.elide(&format!("{}:({fs})", d.drive), 48);
+    STATUS.draw(f, r.x + 21, 4, &label, BLACK);
+    let well = Rect::new(x, 3, 105, 16);
+    f.frame(well, BLACK, BLACK);
+    let fill = (103u64.saturating_mul(d.free_mb) / d.total_mb.max(1)).min(103) as i32;
+    f.fill(Rect::new(x + 1, 4, fill, 14), BLUE);
+    let free =
+        if d.free_mb >= 10240 { format!("{} GB Free", d.free_mb / 1024) } else { format!("{} MB Free", d.free_mb) };
+    STATUS.draw(f, x + 2, 4, &STATUS.elide(&free, 102), BLACK);
+    for j in 4..18 {
+        for i in x + 1..x + 1 + fill {
+            if j < f.height && i < f.width && f.get(i, j) == BLACK {
+                f.set(i, j, WHITE);
+            }
+        }
+    }
+}
+
+fn raised(f: &mut Framebuffer, r: Rect, down: bool) {
+    let (l, h) = if down { (BLACK, WHITE) } else { (WHITE, BLACK) };
+    f.frame(r, l, h);
+    f.set(r.right() - 1, r.y, l);
+}
+
+pub fn paint(f: &mut Framebuffer, _fonts: &Fonts, bar: &Bar, state: State) -> BarLayout {
+    let center = Center::new(f.width, bar.tray.len(), state.tray);
+    f.fill(Rect::new(0, 0, f.width, 22), FACE);
+    raised(f, center.layout.well, false);
+    let mut slot = 0;
+    for &(t, r) in &center.tools {
+        use Tool::*;
+        let down = state.pressed == Some(t);
+        if r.y == 2 {
+            f.vline(r.x, r.y, r.h, if down { BLACK } else { WHITE });
+            f.vline(r.right() - 1, r.y, r.h, if down { WHITE } else { BLACK });
+        } else {
+            raised(f, if t == Clock { Rect::new(r.x, r.y, r.w + 1, r.h) } else { r }, down);
+        }
+        let d = i32::from(down);
+        let (n, dx, y) = match t {
+            Menu => (0, 1, 4),
+            Windows if r.y == 1 => (1, 2, 4),
+            Lock => (2, 2, 4),
+            Find => (3, 2, 4),
+            Shutdown => (4, 2, 4),
+            Monitor => {
+                if let Some(disk) = state.disk {
+                    meter(f, r, disk);
+                }
+                (5, 1, 2)
+            }
+            Tray => (6, 2, 4),
+            Help => (13, 2, 4),
+            Clock => {
+                STATUS.draw(f, r.x + (r.w + 1 - STATUS.measure(&bar.clock)) / 2 + 1, 4, &bar.clock, BLACK);
+                continue;
+            }
+            _ => {
+                if state.tray != 0 {
+                    let icon = match t {
+                        Desktop => object(System::MyComputer, false),
+                        Windows => SPRITES[23].clone(),
+                        Shredder => object(System::RecycleBin, false),
+                        Settings => SPRITES[33].clone(),
+                        _ => {
+                            let file = match t {
+                                Editor => "notepad.exe",
+                                Calculator => "calculator.exe",
+                                Web => "explorer-web.exe",
+                                Paint => "paint.exe",
+                                _ => "mail.exe",
+                            };
+                            let Some(p) = crate::programs::OWN_PROGRAMS.iter().find(|p| p.file == file) else {
+                                continue;
+                            };
+                            (p.icon)(THEME.era)
+                        }
+                    };
+                    f.draw_icon(&icon.square(16), r.x + 2 + d, 3 + d);
+                    continue;
+                }
+                slot += 1;
+                (6 + slot, 2, 3)
+            }
+        };
+        f.draw_icon(&SPRITES[22 + n], r.x + dx + d, y + d);
+    }
+    for (r, i) in center.layout.tray.iter().zip(&bar.tray) {
+        if let Some(i) = i {
+            f.draw_icon(&i.square(16), r.x, r.y);
+        }
+    }
+    center.layout
+}
+
+pub fn caption(f: &mut Framebuffer, fonts: &Fonts, r: Rect, frame: &crate::window::Frame<'_>) {
+    use crate::window::TitleButton::*;
+    let outer = Rect::new(0, 0, f.width, f.height);
+    f.frame(outer, GRAY, BLACK);
+    f.vline(f.width - 1, 0, f.height - 1, GRAY);
+    f.hline(0, f.height - 1, 1, GRAY);
+    f.frame(outer.inset(1, 1, 1, 1), WHITE, GRAY);
+    f.vline(f.width - 2, 2, f.height - 4, FACE);
+    f.set(f.width - 2, 1, WHITE);
+    f.set(1, f.height - 2, WHITE);
+    let x = r.x + 19;
+    let y = r.y + 1;
+    let right = frame.buttons.first().map_or(r.right() - 1, |b| b.rect.x);
+    let title = Rect::new(x, y, right - x, 18);
+    f.fill(title, if frame.active { THEME.colors.desktop } else { GRAY });
+    raised_caption(f, title);
+    if let Some(icon) = frame.icon {
+        f.draw_icon(&icon.square(16), x - 17, y + 1);
+    } else {
+        f.draw_icon(&SPRITES[36], x - 17, y + 1);
+    }
+    fonts.bold.draw(f, x + 10, y + 2, &fonts.bold.elide(frame.title, (right - x - 12).max(0)), WHITE);
+    for b in frame.buttons {
+        let n = match b.button {
+            Close => 37,
+            Minimize => 39,
+            Maximize => 40,
+            Help => {
+                fonts.bold.draw(f, b.rect.x + 3, b.rect.y, "?", BLACK);
+                continue;
+            }
+        };
+        let d = i32::from(b.pressed);
+        f.draw_icon(&SPRITES[n], b.rect.x + 2 + d, y + 2 + d);
+        if b.pressed {
+            f.frame(b.rect, GRAY, WHITE);
+        }
+    }
+}
+fn raised_caption(f: &mut Framebuffer, r: Rect) {
+    f.frame(r, GRAY, WHITE);
+    f.set(r.x, r.bottom() - 1, GRAY);
 }

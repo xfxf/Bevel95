@@ -53,8 +53,10 @@ themes. Right-click the desktop to create, sort or arrange objects. A shadow is 
 Lockup uses Windows lock and Shut down opens the confirmation dialog.
 
 This is a visual adaptation of the Workplace Shell. Drives, folders, the Shredder and programs use
-the host file system, Recycle Bin and Windows applications. The trays have preset layouts and the
-artwork and fonts approximate the originals. OS/2 applications and WPS object classes are not emulated.
+the host file system, Recycle Bin and Windows applications. Get Netscape Navigator opens the
+bundled browser. The meter shows the Windows system volume. Trays use preset layouts.
+The [reference checks](docs/theme-spec.md#os2-warp-4) cover the English desktop, launcher
+and dialog frame. Windows programs retain their own commands and control positions.
 
 # Modern Features
 
@@ -192,7 +194,7 @@ Bevel95 is free and will stay free. If you have enjoyed it and would like to sup
 
 # License
 
-Bevel95's own code and upscaled interface components are released under GPL-3.0-or-later ([LICENSE](LICENSE)). The Windows artwork (its pictures, sounds and the letters of its screen fonts) belongs to Microsoft and is not covered by it.
+Bevel95's own code and upscaled interface components are released under GPL-3.0-or-later ([LICENSE](LICENSE)). The Windows artwork (its pictures, sounds and the letters of its screen fonts) belongs to Microsoft and is not covered by it. The OS/2 artwork and sampled lettering belong to IBM and their respective owners and are also excluded from the code licence.
 
 # See also
 

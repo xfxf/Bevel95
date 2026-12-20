@@ -2305,24 +2305,13 @@ struct Scene {
     image: Framebuffer,
 }
 
-fn scenes() -> Vec<Scene> {
-    let mut out = Vec::new();
-    {
-        use bevel_core::{warp, theme::Shell, desktop_icons::Desktop};
-        let (regular,bold)=(load_font(&WIN2000,false),load_font(&WIN2000,true));
-        let fonts=Fonts{regular:&regular,bold:&bold};
-        let area=Rect::new(0,32,800,568);
-        let mut desktop=Desktop::new(Era::Win2000,area);
-        desktop.set_shell(Era::Win2000,Shell::Workplace);
-        desktop.set_background(Some(std::sync::Arc::new(warp::ground(800,600))));
-        let mut image=Framebuffer::new(800,600,0);
-        desktop.paint(&mut image,&warp::THEME,&fonts,area);
-        let mut strip=Framebuffer::new(800,32,0);
-        let bar=Bar{clock:"9:41 AM".into(),center:warp::State{memory_load:42,..Default::default()},..Default::default()};
-        paint::paint_bar(&mut strip,&warp::THEME,&fonts,&bar);
-        image.blit(&strip,0,0);
-        out.push(Scene { section:"OS/2 Warp 4",name:"warp4-desktop".into(),caption:"Workplace Shell desktop and WarpCenter with the System tray",image });
-    }
+mod warp4;
+#[path="warp4/golden.rs"]
+mod warp4_golden;
+
+fn scenes() -> Vec<Scene>{
+    let mut out=Vec::new();
+    warp4_golden::append(&mut out);
     let looks = [
         (&WIN95, Era::Win95, "Windows 95"),
         (&WIN98, Era::Win98, "Windows 98"),

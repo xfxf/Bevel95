@@ -4953,8 +4953,15 @@ fn tick(bar: HWND) {
         repaint();
     }
     let Some((ours, ending, monitor, dpi, clock_changed, ticks, last_front)) = with_app(|app| {
-        let now = clock_text(app.clock_offset);
-        let changed = now != app.clock || (app.bar_style.shell() == theme::Shell::Workplace && app.ticks.is_multiple_of(20));
+        let now = match app.bar_style.shell() {
+            theme::Shell::Workplace=>{
+                if app.center.disk.is_none() || app.ticks.is_multiple_of(200){app.center.disk=crate::workplace::disk();}
+                let t=datetime_window::to_systemtime(clock_now(app.clock_offset));
+                format!("{:02}:{:02}:{:02} {}",(t.wHour+11)%12+1,t.wMinute,t.wSecond,if t.wHour<12 {"AM"}else{"PM"})
+            }
+            _=>clock_text(app.clock_offset),
+        };
+        let changed = now != app.clock;
         app.clock = now;
         app.ticks = app.ticks.wrapping_add(1);
         (app.ours, app.ending, app.monitor, app.dpi, changed, app.ticks, app.front)
@@ -5576,7 +5583,7 @@ fn paint_bar(bar: HWND) {
                 .position(|(key, _)| *key == POWER_KEY)
                 .filter(|_| app.battery_percent)
                 .and_then(|i| Some((i, bevel_core::status::percent_text(&app.power)?))),
-            center: match app.bar_style.shell() { theme::Shell::Workplace => crate::workplace::state(app.center), _ => app.center },
+            center: app.center,
             row: app.task_row,
             scroll_pressed: app.scroll_pressed,
             quick_launch: if app.quick_launch_on() {

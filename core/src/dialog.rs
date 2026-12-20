@@ -619,6 +619,23 @@ pub(crate) fn push_button(
         crate::aero_controls::push_button(fb, font, r, label, framed, pressed, focused, enabled, keys);
         return;
     }
+    if theme.bar_style.shell()==crate::theme::Shell::Workplace{
+        let mut inner=r;
+        if framed {
+            fb.fill(r,c.text);
+            inner=r.inset(2,2,2,2);
+        }
+        let (top,bottom)=if pressed {(c.shadow,c.highlight)}else{(c.highlight,c.shadow)};
+        fb.fill(inner,c.face);
+        if !framed {fb.frame(inner,c.shadow,c.highlight);inner=inner.inset(1,1,1,1);}
+        fb.frame(inner,top,bottom);
+        fb.frame(inner.inset(1,1,1,1),top,bottom);
+        let offset=i32::from(pressed);
+        let face=Rect::new(inner.x+offset,inner.y+offset,inner.w,inner.h);
+        let label_rect=centered_label(fb,font,face,label,if enabled {c.text}else{c.shadow},keys);
+        if focused {focus_dots(fb,label_rect.inset(-3,-1,-3,-1),(r.x,r.y),c.text);}
+        return;
+    }
     let inner = if framed {
         fb.frame(r, c.text, c.text);
         r.inset(1, 1, 1, 1)

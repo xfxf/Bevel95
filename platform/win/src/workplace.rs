@@ -7,74 +7,19 @@ use crate::{
 use bevel_core::{
     bar_menu::BarCommand as B,
     desktop::DesktopCommand as D,
-    desktop_icons::Arrange,
-    paint::{Mark, Menu, MenuEntry},
+    paint::MenuEntry,
     theme::{self, Shell},
     warp::{Center, OBJECTS, TRAYS, Tool},
 };
 use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
 
-#[derive(Clone, Debug)]
-pub enum Command {
-    Bar(B),
-    Desktop(D, u32),
-    Tool(Tool),
-    Theme(usize),
-    Tray(usize),
-    Window(u64),
-    Shortcut(String),
-    Child(Panel),
-    Programs,
-    None,
-}
-
-#[derive(Default, Clone, Debug)]
-pub struct Panel(Vec<(MenuEntry, Command)>);
-
-impl Panel {
-    pub fn menu(&self) -> Menu {
-        Menu::new(self.0.iter().map(|(e, _)| e.clone()).collect())
-    }
-    pub fn command(&self, i: usize) -> Option<&Command> {
-        self.0.get(i).map(|row| &row.1)
-    }
-
-    fn add(&mut self, label: &str, command: Command) {
-        let mut entry = if matches!(command, Command::Child(_) | Command::Programs) {
-            MenuEntry::submenu(label, None)
-        } else {
-            MenuEntry::item(label, None)
-        };
-        entry.disabled = matches!(command, Command::None);
-        self.0.push((entry, command));
-    }
-    fn check(&mut self, yes: bool) {
-        if yes && let Some((entry, _)) = self.0.last_mut() {
-            entry.mark = Some(Mark::Check);
-        }
-    }
-    fn sep(&mut self) {
-        self.0.push((MenuEntry::separator(), Command::None));
-    }
-    fn bar(&mut self, name: &str, c: B) {
-        self.add(name, Command::Bar(c));
-    }
-    fn desk(&mut self, name: &str, c: D) {
-        self.add(name, Command::Desktop(c, 0));
-    }
-}
-
+pub use bevel_core::warp::menu::{self, Command, Panel, launcher};
 pub fn active() -> bool {
     with_app(|a| a.bar_style.shell() == Shell::Workplace).unwrap_or(false)
 }
 
 fn trays() -> Panel {
-    let mut p = Panel::default();
     let tray = with_app(|a| a.center.tray).unwrap_or_default();
-    for (i, (name, _)) in TRAYS.iter().enumerate() {
-        p.add(name, Command::Tray(i));
-        p.check(i == tray);
-    }
     let mut custom = Panel::default();
     with_app(|a| {
         for link in &a.ql.shortcuts {
@@ -86,9 +31,7 @@ fn trays() -> Panel {
         custom.sep();
     }
     custom.bar("Open shortcuts folder...", B::QuickLaunchOpen);
-    p.sep();
-    p.add("My shortcuts", Command::Child(custom));
-    p
+    menu::trays(tray, custom)
 }
 
 fn settings() -> Panel {
@@ -110,94 +53,14 @@ fn settings() -> Panel {
 
 fn windows() -> Panel {
     let mut p = Panel::default();
-    p.bar("&Desktop", B::ShowDesktop);
-    p.sep();
+
     with_app(|a| {
         for w in &a.windows {
             let entry = MenuEntry::item(&bevel_core::text::escape_access_keys(&w.title), a.window_icon(w.id));
             p.0.push((entry, Command::Window(w.id)));
         }
     });
-    p
-}
-
-fn system() -> Panel {
-    let mut p = Panel::default();
-    p.bar("&Drives", B::MyComputer);
-    p.bar("&Command prompts...", B::Run);
-    p.bar("&System Setup...", B::Settings);
-    p.bar("&Task Manager", B::TaskManager);
-    p.bar("Date and &Time...", B::AdjustDateTime);
-    p
-}
-
-fn launcher() -> Panel {
-    let mut p = Panel::default();
-    for &(s, label, t) in OBJECTS {
-        let cmd = match t {
-            Tool::Menu => Command::Child(system()),
-            Tool::Programs => Command::Programs,
-            _ => Command::Tool(t),
-        };
-        p.add(label, cmd);
-        p.0.last_mut().unwrap().0.icon = Some(bevel_core::warp::object(s, false).square(16));
-    }
-    p.sep();
-    p.add("&Window List", Command::Child(windows()));
-    p.bar("&Find...", B::Find);
-    p.bar("&Run...", B::Run);
-    p.sep();
-    p.add("&Bevel95", Command::Child(settings()));
-    p.add("&Lockup now", Command::Tool(Tool::Lock));
-    p.bar("Shut &down...", B::ShutDown);
-    p
-}
-
-fn desktop_menu() -> Panel {
-    let mut p = Panel::default();
-    let mut as_menu = Panel::default();
-    as_menu.add("Icon view", Command::Tool(Tool::OpenFolder));
-    as_menu.bar("Tree view", B::Explorer);
-    p.add("&Open as", Command::Child(as_menu));
-    p.desk("&Properties...", D::Settings);
-    p.add("&Help", Command::Tool(Tool::Help));
-    p.sep();
-    let clipboard = crate::file_ops::clipboard_has_files();
-    for (label, c) in [("Paste...", D::Paste), ("Create shadow...", D::PasteShortcut)] {
-        p.add(label, if clipboard { Command::Desktop(c, 0) } else { Command::None });
-    }
-    let mut create = Panel::default();
-    create.desk("Folder", D::NewFolder);
-    create.desk("Program...", D::NewShortcut);
-    create.desk("Text file", D::NewTextDocument);
-    p.add("Create &another", Command::Child(create));
-    if bevel_winkit::undo::last().is_some() {
-        p.desk("&Undo", D::Undo);
-    }
-    p.sep();
-    p.bar("&Find...", B::Find);
-    let mut view = Panel::default();
-    view.desk("Refresh now", D::Refresh);
-    view.desk("Windows desktop", D::SwitchToWindowsDesktop);
-    p.add("&View", Command::Child(view));
-    let mut sort = Panel::default();
-    for (name, by) in
-        [("Name", Arrange::Name), ("Type", Arrange::Type), ("Size", Arrange::Size), ("Last write date", Arrange::Date)]
-    {
-        sort.desk(name, D::Arrange(by));
-    }
-    p.add("S&ort", Command::Child(sort));
-    let mut arrange = Panel::default();
-    arrange.desk("Line up", D::LineUp);
-    arrange.desk("Always arrange", D::AutoArrange);
-    arrange.check(desktop::auto_arrange());
-    p.add("&Arrange", Command::Child(arrange));
-    p.sep();
-    p.add("&Lockup now", Command::Tool(Tool::Lock));
-    p.bar("Shut &down...", B::ShutDown);
-    p.add("System setup", Command::Child(system()));
-    p.add("Pro&grams", Command::Programs);
-    p.add("&Bevel95", Command::Child(settings()));
+    p.bar("&Desktop", B::ShowDesktop);
     p
 }
 
@@ -207,12 +70,7 @@ pub fn context(hwnd: HWND, x: i32, y: i32, ticket: Option<u32>) {
         let targets = desktop::targets_of(id);
         let kinds = targets.iter().map(|t| t.kind).collect::<Vec<_>>();
         if !targets.is_empty() && targets.iter().all(|t| OBJECTS.iter().any(|(s, _, _)| s.id() == t.id)) {
-            p.add("&Open", Command::Desktop(D::Open, id));
-            if targets.len() == 1 && targets[0].id == "::recycle-bin" && desktop::recycle_full() {
-                p.add("Empty Shredder...", Command::Desktop(D::EmptyRecycleBin, id));
-            }
-            p.desk("&Properties...", D::Settings);
-            p.add("&Help", Command::Tool(Tool::Help));
+            p = menu::object(id, targets.len() == 1 && targets[0].id == "::recycle-bin" && desktop::recycle_full());
             return show(hwnd, p, x, y, false);
         }
         if kinds.is_empty() {
@@ -235,7 +93,12 @@ pub fn context(hwnd: HWND, x: i32, y: i32, ticket: Option<u32>) {
             }
         }
     } else {
-        p = desktop_menu();
+        p = menu::desktop_menu(
+            crate::file_ops::clipboard_has_files(),
+            bevel_winkit::undo::last().is_some(),
+            desktop::auto_arrange(),
+            settings(),
+        );
     }
     show(hwnd, p, x, y, false);
 }
@@ -252,7 +115,7 @@ fn show(hwnd: HWND, p: Panel, x: i32, y: i32, start: bool) {
 }
 
 pub fn open(hwnd: HWND, t: Tool) {
-    let (x, y) = with_app(|a| a.start_button_on_screen()).flatten().map_or((0, 32), |r| (r.x, r.bottom() + 3));
+    let (x, y) = with_app(|a| a.start_button_on_screen()).flatten().map_or((0, 22), |r| (r.x, r.bottom()));
     launch(hwnd, t, x, y);
 }
 
@@ -294,16 +157,16 @@ fn launch(hwnd: HWND, t: Tool, x: i32, y: i32) {
             let file = match t {
                 Editor => "notepad.exe",
                 Calculator => "calculator.exe",
-                Web => "explorer-web.exe",
+                Web | Navigator => "explorer-web.exe",
                 Paint => "paint.exe",
                 Mail => "mail.exe",
-                Help => "help.exe",
+                Help | Information => "bevel-help.exe",
                 _ => return,
             };
             if let Some(path) = start_menu::own_program_target(file) {
                 return window_list::launch(&path);
             }
-            if t == Help {
+            if matches!(t, Help | Information) {
                 return bar::run_command(hwnd, B::About.code(), false);
             }
             B::Find
@@ -338,7 +201,12 @@ pub fn pointer(hwnd: HWND, msg: u32, x: i32, y: i32) -> bool {
         let center = Center::new(width, a.tray_keys.len(), a.center.tray);
         let (x, y) = (s.old(x), s.old(y));
         let hit = center.hit(x, y);
-        let at = a.on_screen(bevel_core::fb::Rect::new(x, 0, 1, 32));
+        let at = a.on_screen(bevel_core::fb::Rect::new(
+            center.tools.iter().find(|(_, r)| r.contains(x, y)).map_or(x, |(_, r)| r.x - 1),
+            0,
+            1,
+            22,
+        ));
         let inside = center.layout.tray.iter().any(|r| r.contains(x, y));
         Some((hit, at, a.center.pressed, inside))
     })
@@ -394,12 +262,34 @@ pub fn pointer(hwnd: HWND, msg: u32, x: i32, y: i32) -> bool {
     true
 }
 
-pub fn state(mut state: bevel_core::warp::State) -> bevel_core::warp::State {
-    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-    let mut info = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
-    // SAFETY: initialized size and writable local structure.
-    if unsafe { GlobalMemoryStatusEx(&mut info) } != 0 {
-        state.memory_load = info.dwMemoryLoad;
+pub fn disk() -> Option<bevel_core::warp::Disk> {
+    use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetVolumeInformationW};
+    let drive = std::env::var("SystemDrive").ok()?.chars().next()?;
+    if !drive.is_ascii_alphabetic() {
+        return None;
     }
-    state
+    let root = [drive as u16, 58, 92, 0];
+    let (mut free, mut total, mut fs) = (0, 0, [0u16; 32]);
+    // SAFETY: local root is nul terminated, output sizes match the buffers.
+    unsafe {
+        if GetDiskFreeSpaceExW(root.as_ptr(), &mut free, &mut total, std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        GetVolumeInformationW(
+            root.as_ptr(),
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            fs.as_mut_ptr(),
+            fs.len() as u32,
+        );
+    }
+    Some(bevel_core::warp::Disk {
+        drive,
+        filesystem: std::array::from_fn(|i| fs[i] as u8),
+        free_mb: free >> 20,
+        total_mb: total >> 20,
+    })
 }

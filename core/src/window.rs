@@ -303,7 +303,7 @@ pub fn paint_sizable_frame(
     // The frame painter places this caption inside a 3px fixed window. Copy the caption into the
     // four-pixel sizing frame (or directly to the screen edge).
     for y in 0..CAPTION_H.min(fb.height - frame) {
-        let src = ((y + FRAME) * strip.width + FRAME) as usize;
+        let src = ((y + FRAME + i32::from(theme.bar_style.shell()==crate::theme::Shell::Workplace)) * strip.width + FRAME) as usize;
         let dst = ((y + frame) * fb.width + frame) as usize;
         fb.pixels[dst..dst + width as usize].copy_from_slice(&strip.pixels[src..src + width as usize]);
     }

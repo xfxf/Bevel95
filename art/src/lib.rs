@@ -16,6 +16,12 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+/// IBM OS/2 Warp 4 Workplace Shell resources (see core/tests/cut_warp4.rs).
+pub mod warp4 {
+    pub const SPRITES: &[u8] = include_bytes!("../assets/warp4/workplace.idx");
+    pub const LETTERS: &str = include_str!("../assets/warp4/warp.font");
+}
+
 mod assets;
 mod banner;
 mod appwiz;

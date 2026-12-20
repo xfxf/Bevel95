@@ -1,4 +1,4 @@
-//! Opt-in comparison with real Windows 95 / 98 / 2000 screenshots, pixel for pixel.
+//! Opt-in comparison with real Windows and OS/2 screenshots, pixel for pixel.
 //!
 //! The screenshots are not part of this repository (they are Microsoft's pictures); see
 //! "Reference screenshots" in docs/theme-spec.md for where each one comes from.
@@ -46,30 +46,7 @@ fn load_font(theme: &Theme, bold: bool) -> Font {
     Font::parse(&std::fs::read_to_string(&path).unwrap()).unwrap().with_period_glyphs()
 }
 
-/// Any 8-bit PNG (palette, gray, RGB, with or without alpha) as opaque pixels.
-fn read_png(path: &Path) -> Framebuffer {
-    let file = BufReader::new(File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display())));
-    let mut decoder = png::Decoder::new(file);
-    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut reader = decoder.read_info().unwrap();
-    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
-    let info = reader.next_frame(&mut buf).unwrap();
-    let channels = match reader.output_color_type().0 {
-        png::ColorType::Grayscale => 1,
-        png::ColorType::GrayscaleAlpha => 2,
-        png::ColorType::Rgb => 3,
-        png::ColorType::Rgba => 4,
-        png::ColorType::Indexed => unreachable!("EXPAND turns palettes into RGB"),
-    };
-    let mut pixels = Vec::with_capacity((info.width * info.height) as usize);
-    for row in buf[..info.line_size * info.height as usize].chunks(info.line_size) {
-        for px in row[..info.width as usize * channels].chunks(channels) {
-            let (r, g, b) = if channels < 3 { (px[0], px[0], px[0]) } else { (px[0], px[1], px[2]) };
-            pixels.push(rgb(u32::from_be_bytes([0, r, g, b])));
-        }
-    }
-    Framebuffer { width: info.width as i32, height: info.height as i32, pixels }
-}
+include!("read_png.inc");
 
 fn write_png(path: &Path, fb: &Framebuffer) {
     let file = File::create(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -534,12 +511,29 @@ mod sixteen_cases;
 #[path = "twofiftysix_cases/mod.rs"]
 mod twofiftysix_cases;
 
+mod warp4;
+fn warp4_cases()->Vec<Case>{
+    let t=&bevel_core::warp::THEME;
+    let fonts=Fonts{regular:&load_font(t,false),bold:&load_font(t,true)};
+    let desk=warp4::desktop(&fonts,640,480,Some(6));
+    let apps=warp4::apps(&fonts);
+    let frame=warp4::frame(&fonts,true,false);
+    vec![
+        Case{name:"warp4-dialog-frame",file:"warp4/shutdown.png",regions:vec![whole(&frame,(0,0))],ours:frame,
+            masks:vec![Rect::new(31,6,120,15),Rect::new(3,24,292,94)],vga:false},
+        Case{name:"warp4-desktop",file:"warp4/desktop.png",regions:vec![whole(&desk,(0,0))],ours:desk,
+            masks:vec![Rect::new(311,245,11,19)],vga:false},
+        Case{name:"warp4-launcher",file:"warp4/apps.png",regions:vec![region((0,0),Rect::new(0,0,640,22)),region((0,22),Rect::new(0,22,146,165))],ours:apps,masks:vec![],vga:false},
+    ]
+}
+
 fn cases() -> Vec<Case> {
+    if std::env::var("BEVEL95_CASE").is_ok_and(|v|v.starts_with("warp4")) {return warp4_cases();}
     let (r95, b95) = (load_font(&WIN95, false), load_font(&WIN95, true));
     let f95 = Fonts { regular: &r95, bold: &b95 };
     let (r2k, b2k) = (load_font(&WIN2000, false), load_font(&WIN2000, true));
     let f2k = Fonts { regular: &r2k, bold: &b2k };
-    let mut out = Vec::new();
+    let mut out = warp4_cases();
 
     // Windows 95 taskbar: Control Panel active, two more apps, the clock. Icons masked.
     let (ours, _) = bar(

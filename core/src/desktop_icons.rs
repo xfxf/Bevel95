@@ -1670,6 +1670,18 @@ impl Desktop {
 
     /// Every item in its slot, in item order (the columns of the start, or a window's rows).
     fn column_cells(&self) -> Vec<(i32, i32)> {
+        if self.shell==crate::theme::Shell::Workplace && self.host==Host::Desktop && self.area.h>=426 && self.area.w>=320 {
+            let mut next=0;
+            return self.items.iter().map(|item|{
+                if let Some(s)=item.system_kind(){return crate::warp::position(s,self.area);}
+                loop {
+                    let (x,y)=self.slot(next);
+                    next+=1;
+                    let x=x+167;
+                    if (x-self.area.w+98).abs()>=75 || (y-self.area.h+61).abs()>=75{return (x,y);}
+                }
+            }).collect()
+        }
         let Some(bin) = self.xp_corner() else {
             return (0..self.items.len() as i32).map(|i| self.slot(i)).collect();
         };
@@ -2136,7 +2148,12 @@ impl Desktop {
         self.label_at(font, i, self.cell(i), self.expanded(i))
     }
 
+    fn workplace_object(&self,i:usize)->Option<System>{
+        if self.shell==crate::theme::Shell::Workplace && self.host==Host::Desktop {self.items[i].system_kind()}else{None}
+    }
+
     fn label_at(&self, font: &Font, i: usize, cell: Rect, expanded: bool) -> (Vec<String>, Rect) {
+        if let Some(s)=self.workplace_object(i){return (vec![],crate::warp::label_rect(s,cell));}
         if self.mode == ViewMode::Tiles {
             return self.tile_label(font, i, cell);
         }
@@ -2151,6 +2168,7 @@ impl Desktop {
 
     /// Icon `i`'s label box (without its lines), measured once.
     fn label_box(&self, font: &Font, i: usize, cell: Rect, expanded: bool) -> Rect {
+        if let Some(s)=self.workplace_object(i){return crate::warp::label_rect(s,cell);}
         if self.mode == ViewMode::Tiles {
             return self.tile_label_box(font, i, cell);
         }
@@ -2957,6 +2975,7 @@ impl Desktop {
             // While its label is renamed, an icon's picture shows plain (the Reference PCs).
             let selected = self.shows_selected(i, active) && renaming != Some(i);
             let r = self.icon_rect(i);
+            if selected && self.workplace_object(i).is_some(){crate::warp::selection(&mut tmp,r.x-region.x,r.y-region.y);}
             let sixteen = theme.depth.reduced();
             if let Some(icon) = self.picture(theme, i, selected && !sixteen) {
                 let icon = if self.is_faded(i) { cut_picture(self.era, &icon, ground) } else { icon };
@@ -2971,6 +2990,7 @@ impl Desktop {
             }
             let (lines, label) = self.label_at(font, i, cell, expanded);
             let at = shift(label, (-region.x, -region.y));
+            if let Some(s)=self.workplace_object(i){crate::warp::paint_label(&mut tmp,s,at,selected);continue;}
             let ink = if selected {
                 tmp.fill(at, c.menu_highlight);
                 c.menu_highlight_text
