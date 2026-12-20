@@ -25,7 +25,7 @@ pub struct Panel(pub Vec<(MenuEntry, Command)>);
 
 impl Panel {
     pub fn menu(&self) -> Menu {
-        Menu::new(self.0.iter().map(|(e, _)| e.clone()).collect())
+        Menu { workplace: true, ..Menu::new(self.0.iter().map(|(e, _)| e.clone()).collect()) }
     }
     pub fn command(&self, i: usize) -> Option<&Command> {
         self.0.get(i).map(|row| &row.1)
@@ -162,14 +162,25 @@ pub fn desktop_menu(clipboard: bool, undo: bool, auto: bool, settings: Panel) ->
     p
 }
 
-pub(crate) fn layout(menu: &Menu, max_height: i32) -> MenuLayout {
+fn letters<'a>(fonts: &'a Fonts, menu: &Menu, e: &MenuEntry) -> &'a Font {
+    if e.bold {
+        fonts.bold
+    } else if menu.workplace && e.label.is_ascii() {
+        &SMALL
+    } else {
+        fonts.regular
+    }
+}
+
+pub(crate) fn layout(fonts: &Fonts, menu: &Menu, max_height: i32) -> MenuLayout {
     let mut item_w = 32;
     let mut shortcut = 0;
     for e in &menu.entries {
         let (title, key) = e.label.split_once('\t').unwrap_or((&e.label, ""));
-        let width = SMALL.measure_label(title) + if e.kind == EntryKind::Submenu { 12 } else { 0 };
+        let font = letters(fonts, menu, e);
+        let width = font.measure_label(title) + font.overhang + if e.kind == EntryKind::Submenu { 12 } else { 0 };
         item_w = item_w.max(width + 28);
-        shortcut = shortcut.max(SMALL.measure(key));
+        shortcut = shortcut.max(font.measure(key));
     }
     if shortcut > 0 {
         item_w += shortcut + 16;
@@ -199,7 +210,7 @@ pub(crate) fn layout(menu: &Menu, max_height: i32) -> MenuLayout {
     }
 }
 
-pub(crate) fn paint(f: &mut Framebuffer, menu: &Menu, layout: &MenuLayout) {
+pub(crate) fn paint(f: &mut Framebuffer, fonts: &Fonts, menu: &Menu, layout: &MenuLayout) {
     let outer = Rect::new(0, 0, f.width, f.height);
     f.fill(outer, FACE);
     raised(f, outer, false);
@@ -234,14 +245,19 @@ pub(crate) fn paint(f: &mut Framebuffer, menu: &Menu, layout: &MenuLayout) {
             }
         }
         let (title, key) = e.label.split_once('\t').unwrap_or((&e.label, ""));
+        let font = letters(fonts, menu, e);
         // Allow for the tabular figures' trailing bearing.
-        let mut x = r.x + 24;
-        for word in title.split(' ') {
-            x += SMALL.draw_label(f, (x, r.y + 3), word, (r.right() - x).max(0), ink, menu.show_keys);
-            x += SMALL.measure(" ") + i32::from(word.ends_with(|c: char| c.is_ascii_digit()));
+        if !std::ptr::eq(font, &*SMALL) {
+            font.draw_label(f, (r.x + 24, r.y + (20 - font.height) / 2), title, r.w - 25, ink, menu.show_keys);
+        } else {
+            let mut x = r.x + 24;
+            for word in title.split(' ') {
+                x += SMALL.draw_label(f, (x, r.y + 3), word, (r.right() - x).max(0), ink, menu.show_keys);
+                x += SMALL.measure(" ") + i32::from(word.ends_with(|c: char| c.is_ascii_digit()));
+            }
         }
         if !key.is_empty() {
-            SMALL.draw(f, r.x + layout.shortcut_x, r.y + 3, key, ink);
+            font.draw(f, r.x + layout.shortcut_x, r.y + 3, key, ink);
         }
         if e.kind == EntryKind::Submenu {
             for (j, w) in [2, 4, 6, 7, 6, 4, 2].into_iter().enumerate() {

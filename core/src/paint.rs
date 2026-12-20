@@ -678,6 +678,8 @@ fn menu_glyph(fb: &mut Framebuffer, glyph: MenuGlyph, x: i32, y: i32, color: u32
 /// access key, as in Windows menus ("&&" is a plain "&").
 #[derive(Clone, Debug, Default)]
 pub struct Menu {
+    /// A Workplace Shell panel uses the measured WarpCenter lettering.
+    pub workplace: bool,
     pub entries: Vec<MenuEntry>,
     pub hover: Option<usize>,
     /// Underline the access keys. Windows 95 always did; Windows 2000 only when the menu
@@ -938,7 +940,7 @@ pub fn layout_menu(theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, 
 
 fn layout_menu_with(theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, max_height: i32) -> MenuLayout {
     if theme.bar_style.shell()==crate::theme::Shell::Workplace && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
-        return crate::warp::menu::layout(menu,max_height);
+        return crate::warp::menu::layout(fonts,menu,max_height);
     }
     if style == MenuStyle::Win31 {
         return win31_layout(menu);
@@ -1240,6 +1242,7 @@ fn paint_scrolled(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, menu: &Men
     let showing: Vec<usize> =
         (0..layout.rects.len().min(menu.entries.len())).filter(|&i| layout.shown_rect(i).is_some()).collect();
     let part = Menu {
+        workplace: menu.workplace,
         entries: showing.iter().filter_map(|&i| menu.entries.get(i).cloned()).collect(),
         hover: menu.hover.and_then(|h| showing.iter().position(|&i| i == h)),
         show_keys: menu.show_keys,
@@ -1420,7 +1423,7 @@ const XP_MENU_LINE: u32 = 0xFFAC_A899;
 
 fn paint_menu_with(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, menu: &Menu, style: MenuStyle, layout: &MenuLayout) {
     if theme.bar_style.shell()==crate::theme::Shell::Workplace && matches!(style,MenuStyle::Popup|MenuStyle::Cascade) {
-        return crate::warp::menu::paint(fb,menu,layout);
+        return crate::warp::menu::paint(fb,fonts,menu,layout);
     }
     if style == MenuStyle::Win31 {
         // Under the shadow's two outer corners: the desktop's silver (the menu opens on the desktop).
