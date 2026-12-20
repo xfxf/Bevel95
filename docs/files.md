@@ -80,6 +80,7 @@ it says so and opens the folder for you to delete it.
   Save As and Delete take effect with Apply or OK. Only user schemes can be deleted.
 - `programs.txt` and `programs.old.txt`: the programs you ticked for the Start menu, and a
   safety copy of that list.
+- `warpcenter.txt` stores WarpCenter trays, pinned paths, widgets and window list preferences.
 - `desktop-warp4.txt` keeps Warp 4 desktop positions separate from the Windows looks.
 - `desktop.txt` and `folders.txt`: where the classic desktop's icons lie (the Windows XP
   desktop's on its own lines, beginning with "xp "), and each folder window's place, size and
