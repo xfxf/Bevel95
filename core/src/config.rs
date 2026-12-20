@@ -71,6 +71,8 @@ pub struct Config {
     /// Kept as it is at every size, also where the lines cannot show. Its line is written only
     /// when it is changed.
     pub monitor_lines: crate::monitor_lines::Strength,
+    /// Apply the current look to standard controls in other desktop applications.
+    pub skin_apps: bool,
     /// Tabs in folder windows (Bevel95's own, brief 110): where the row goes (`off`: no row, the
     /// folder windows as always) and where its small X goes. Written only when changed.
     pub folder_tabs: crate::folder::tabs::Place,
@@ -346,6 +348,7 @@ impl Default for Config {
             quick_launch: None,
             pointers: None,
             windows_display_settings: false,
+            skin_apps: false,
             monitor_lines: crate::monitor_lines::Strength::Off,
             // On by default since the owner's change of 2026-11-25 (the row shows only when a
             // window has two tabs or more, so a window looks as always until then): over the file
@@ -486,6 +489,9 @@ quick_search = programs
 # with a battery).
 battery_percent = no
 
+# Apply the current look to compatible desktop windows (experimental).
+skin_apps = no
+
 # Check for a new version: one request to github.com a little after the taskbar starts and once a
 # day, which sends nothing about you or this PC (yes or no).
 update_check = yes
@@ -613,6 +619,11 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
                 "yes" | "true" | "on" | "1" => config.clock_dst = true,
                 "no" | "false" | "off" | "0" => config.clock_dst = false,
                 _ => warn("clock_dst must be yes or no"),
+            },
+            "skin_apps" => match value.as_str() {
+                "yes" | "true" | "on" | "1" => config.skin_apps = true,
+                "no" | "false" | "off" | "0" => config.skin_apps = false,
+                _ => warn("skin_apps must be yes or no"),
             },
             "battery_percent" => match value.as_str() {
                 "yes" | "true" | "on" | "1" => config.battery_percent = true,
@@ -867,6 +878,14 @@ mod tests {
         let other = parse("folder_tabs = above_menu\nfolder_tabs_close = end\n").0;
         assert_eq!((other.folder_tabs, other.folder_tabs_close), (Place::AboveMenu, CloseAt::End));
         assert_eq!(parse("folder_tabs = off\n").0.folder_tabs, Place::Off);
+    }
+
+    #[test]
+    fn external_skins_are_opt_in() {
+        assert!(!Config::default().skin_apps);
+        assert!(!parse("skin_apps = invalid").0.skin_apps);
+        assert!(parse("skin_apps = yes").0.skin_apps);
+        assert!(!parse(&with_setting("skin_apps = yes", "skin_apps", "no")).0.skin_apps);
     }
 
     #[test]

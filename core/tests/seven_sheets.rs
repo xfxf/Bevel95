@@ -56,6 +56,7 @@ fn values() -> Values {
         vista_smooth_letters: true,
         portable: false,
         desktop_shortcuts: false,
+        skin_apps: false,
         monitor_lines: bevel_core::monitor_lines::Strength::Off,
         folder_tabs: bevel_core::folder::tabs::Place::Off,
         folder_tabs_close: bevel_core::folder::tabs::CloseAt::End,

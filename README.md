@@ -43,6 +43,24 @@ Bevel95 is an art project for nostalgia / educational purposes only. It is not a
 - **Does not change ANY system files.** Draws over your screen only. **Ctrl+Win+T** toggles it off.
 - It's more faithful pixel perfect than any other theming method. Try to spot a difference!
 
+### Skin other apps (experimental)
+
+In **Bevel95 Settings > Desktop**, turn on **Skin other apps** and click **Apply**.
+The option is off by default (`skin_apps = no`). It follows the current theme, including the
+classic palette and Warp 4. Clear the box, switch back to the Windows taskbar, or exit Bevel95
+to remove the skins.
+
+Bevel95 paints click-through layers over standard Win32 caption text areas, push buttons,
+check boxes, radio buttons and the borders of recessed edit and list controls. Windows keeps
+the caption buttons, hit testing and keyboard focus. The worker reads window titles, button
+labels and states locally. It does not read the contents of edit fields or inject code into
+applications. The effect can lag while windows move. Custom frames and controls, nested
+controls, topmost windows and most Chromium applications are outside its scope. Vista and 7
+use Basic frames. The worker limits the number and total area of layers to bound memory use.
+
+The opt-in smoke test runs a separate offscreen Win32 fixture. Run it in a Windows desktop
+session with `cargo test -p bevel95 --bin bevel95 -- --ignored --exact skins::tests::external_skin_tracks_real_widgets_without_taking_input`.
+
 ### OS/2 Warp 4
 
 Choose **OS/2 Warp 4** in Settings > Theme. WarpCenter reserves the top of the main screen.

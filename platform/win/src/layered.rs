@@ -69,6 +69,14 @@ pub fn present_faded(hwnd: HWND, at: Rect, over_black: &Framebuffer, coverage: &
         return false;
     }
     let pixels = fb::premultiplied(over_black, coverage);
+    present_pixels(hwnd,at,&pixels,alpha)
+}
+
+/// Also used by the external skin worker, whose clear and opaque pixels are
+/// already premultiplied. Retain the length check at the DIB boundary.
+pub(crate) fn present_pixels(hwnd:HWND, at:Rect, pixels:&[u32], alpha:u8)->bool {
+    let (w,h)=(at.w,at.h);
+    if w<=0 || h<=0 || (w as usize).checked_mul(h as usize)!=Some(pixels.len()) {return false;}
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -98,7 +106,7 @@ pub fn present_faded(hwnd: HWND, at: Rect, over_black: &Framebuffer, coverage: &
             ReleaseDC(null_mut(), screen);
             return false;
         }
-        std::slice::from_raw_parts_mut(bits.cast::<u32>(), pixels.len()).copy_from_slice(&pixels);
+        std::slice::from_raw_parts_mut(bits.cast::<u32>(), pixels.len()).copy_from_slice(pixels);
         let old = SelectObject(dc, bitmap);
         let place = POINT { x: at.x, y: at.y };
         let size = SIZE { cx: w, cy: h };

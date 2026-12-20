@@ -266,6 +266,7 @@ pub(crate) fn current_values() -> Option<(Values, bevel_core::theme::Era)> {
                 aside: crate::pointers::aside(),
                 ..bevel_core::properties::PointerChoice::new(crate::pointers::setting(), crate::pointers::facts())
             },
+            skin_apps: app.skin_apps,
             monitor_lines: app.monitor_lines,
             quick_launch: app.quick_launch_setting(),
             folder_tabs: app.folder_tabs.0,

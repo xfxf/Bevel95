@@ -762,6 +762,8 @@ pub struct App {
     /// Monitor Lines as settings.txt has them (`monitor_lines`; brief 102), and a live test's
     /// strength in force for a few seconds instead, never saved (`WM_TEST_MONITOR_LINES`).
     pub monitor_lines: bevel_core::monitor_lines::Strength,
+    /// Apply the current look to standard controls in other desktop applications.
+    pub skin_apps: bool,
     monitor_lines_test: Option<(bevel_core::monitor_lines::Strength, Instant)>,
     /// When the last live test began (its first message): its cap and the gap count from it.
     monitor_lines_test_began: Option<Instant>,
@@ -1451,6 +1453,7 @@ pub fn run() -> u32 {
             clock_dst: settings.clock_dst,
             clock_clicked: None,
             ending: false,
+            skin_apps: settings.skin_apps,
             monitor_lines: settings.monitor_lines,
             monitor_lines_test: None,
             monitor_lines_test_began: None,
@@ -3994,6 +3997,7 @@ fn launch_task(index: usize) {
 /// notification area's window goes too, and programs are asked to send their icons to Windows'
 /// taskbar again (it has them already: everything was passed on to it).
 fn show_windows_taskbar(bar: HWND) {
+    crate::skins::set(None);
     // Nothing of the bar's stays over Windows' taskbar: Aero's peek cover (opaque, topmost) and the
     // previews first, then the menus, flyouts, the box of hidden icons, a Jump List and a held icon.
     crate::peek::end_now();
@@ -4616,6 +4620,10 @@ pub fn apply_properties(values: bevel_core::properties::Values, style_chosen: bo
         set_quick_launch(values.quick_launch);
     }
     // Written only when changed, so a settings.txt that never had the line does not get one.
+    if with_app(|app| std::mem::replace(&mut app.skin_apps, values.skin_apps) != values.skin_apps).unwrap_or(false) {
+        save_setting("skin_apps", if values.skin_apps { "yes" } else { "no" });
+        sync_skins();
+    }
     let battery_percent = values.battery_percent;
     if with_app(|app| std::mem::replace(&mut app.battery_percent, battery_percent) != battery_percent).unwrap_or(false) {
         save_setting("battery_percent", if battery_percent { "yes" } else { "no" });
@@ -4933,7 +4941,16 @@ fn look_after_start(bar: HWND, second: bool) {
     }
 }
 
+fn sync_skins() {
+    if let Some(wanted) = with_app(|app| {
+        (app.skin_apps && app.ours && !app.ending && !app.fullscreen.is_behind()).then_some((app.bar_style, app.theme))
+    }) {
+        crate::skins::set(wanted);
+    }
+}
+
 fn tick(bar: HWND) {
+    sync_skins();
     // Bevel95's own window resources: logged every ten minutes, warned about past 2,000.
     bevel_winkit::log::watch_gui_resources();
     // An Aero Peek whose pointer left unnoticed ends (no full-screen surface stays without its cause).
@@ -6931,6 +6948,7 @@ fn restart(bar: HWND) {
 }
 
 fn on_destroy(bar: HWND) {
+    crate::skins::set(None);
     // The buttons' order (as dragged) for the bar that starts next (a restart, an update).
     save_task_order();
     // The Monitor Lines go first, for good: nothing of them outlives the bar's window (a file job

@@ -73,6 +73,8 @@ pub struct Values {
     pub windows_display: bool,
     /// Monitor Lines (Bevel95 Settings, Desktop page; `monitor_lines`; brief 102).
     pub monitor_lines: Strength,
+    /// Apply the current look to standard controls in other desktop applications.
+    pub skin_apps: bool,
     /// Tabs in folder windows (Bevel95 Settings, Folders page; `folder_tabs`,
     /// `folder_tabs_close`; brief 110).
     pub folder_tabs: crate::folder::tabs::Place,
@@ -185,6 +187,7 @@ pub enum Check {
     QuickSearchAll,
     /// Bevel95 Settings, Taskbar page: the battery's percentage beside its icon.
     BatteryPercent,
+    SkinApps,
     /// Bevel95 Settings, General page: the check for a new version (brief 125).
     UpdateCheck,
     /// Bevel95 Settings, Taskbar page: the Quick Launch band.
@@ -538,6 +541,7 @@ fn check_label(check: Check) -> &'static str {
         Check::QuickSearchAll => "Also list &documents, web pages and uninstallers",
         // Ours (PROVISIONAL), under the group's title "Notification area" (until GitHub issue 13
         // "Battery", and the words "... beside its icon": shortened for the Customize... button).
+        Check::SkinApps => "Skin other &apps (experimental)",
         Check::BatteryPercent => "Show the &battery's percentage",
         // Windows XP's own words (its Taskbar Properties, Notification area).
         Check::HideInactive => "&Hide inactive icons",
@@ -1438,6 +1442,7 @@ fn check_value(v: &mut Values, c: Check) -> &mut bool {
         Check::WinE => &mut v.win_e_classic,
         Check::QuickSearchAll => &mut v.quick_search_all,
         Check::BatteryPercent => &mut v.battery_percent,
+        Check::SkinApps => &mut v.skin_apps,
         Check::UpdateCheck => &mut v.update_check,
         Check::QuickLaunch => &mut v.quick_launch,
         Check::WindowsDisplay => &mut v.windows_display,
@@ -1566,7 +1571,7 @@ fn controls(era: Era, xp: bool, page: Page) -> Vec<Part> {
         Page::Desktop => [Part::Check(Check::Desktop), Part::Check(Check::WindowsDisplay)]
             .into_iter()
             .chain(Strength::ALL.iter().map(|&s| Part::Lines(s)))
-            .chain([Part::DesktopIcons])
+            .chain([Part::Check(Check::SkinApps), Part::DesktopIcons])
             .collect(),
         Page::Programs => Shown::ALL.iter().map(|&s| Part::Shown(s)).chain([Part::Programs]).collect(),
         Page::Folders => vec![Part::TabsList, Part::TabsCloseList],
@@ -2116,6 +2121,7 @@ pub fn layout(p: &Properties, fonts: &Fonts) -> PropertiesLayout {
                 let part = Part::Lines(strength);
                 parts.push((part, Rect::new(x, LINES_ROW_Y, 17 + label_w(part) + 1, 16)));
             }
+            parts.push(check(Part::Check(Check::SkinApps), 28, LINES_GROUP.bottom() + 12));
             if p.has_desktop_icons_button() {
                 parts.push((Part::DesktopIcons, desktop_icons_button(font, p)));
             }
@@ -2654,6 +2660,7 @@ pub fn paint(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, p: &Properties,
                 option(fb, Part::Lines(strength), p.values.monitor_lines == strength, x, LINES_ROW_Y);
             }
             lines(fb, 36, LINES_ROW_Y + 22, &[LINES_TEXT]);
+            check(fb, Part::Check(Check::SkinApps), 28, LINES_GROUP.bottom() + 12);
             if p.has_desktop_icons_button() {
                 button(fb, Part::DesktopIcons);
             }
@@ -3428,6 +3435,7 @@ mod tests {
             desktop_shortcuts: false,
             pointers: PointerChoice::default(),
             quick_launch: false,
+            skin_apps: false,
             monitor_lines: Strength::Off,
             folder_tabs: crate::folder::tabs::Place::Off,
             folder_tabs_close: crate::folder::tabs::CloseAt::End,
@@ -4818,6 +4826,7 @@ mod tests {
                 Part::Check(Check::Desktop),
                 Part::Check(Check::WindowsDisplay),
                 Part::Lines(Strength::Off),
+                Part::Check(Check::SkinApps),
                 Part::Ok,
                 Part::Cancel
             ]
@@ -4850,6 +4859,12 @@ mod tests {
         }
         let off = Properties::new(Sheet::Bevel95, Era::Win95, Values { desktop: false, ..values() });
         assert!(!off.enabled(Part::DesktopIcons));
+        let mut skins=p.clone();
+        assert!(!skins.is_checked(Check::SkinApps));
+        assert!(skins.choose(Part::Check(Check::SkinApps)));
+        assert!(skins.enabled(Part::Apply));
+        assert!(Sheet::Bevel95.merge(skins.values,values()).skin_apps);
+        assert!(!Sheet::Taskbar.merge(skins.values,values()).skin_apps);
         // What the desktop's Properties opens: Bevel95's Display Properties unless ticked.
         assert_eq!(p.access_key('o'), Some(Part::Check(Check::WindowsDisplay)));
         assert!(!p.is_checked(Check::WindowsDisplay));

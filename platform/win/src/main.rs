@@ -100,6 +100,7 @@ mod welcome_window;
 mod win31;
 mod window_list;
 mod workplace;
+mod skins;
 mod windows_own;
 mod zones;
 
