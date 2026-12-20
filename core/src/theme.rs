@@ -121,9 +121,36 @@ pub enum BarStyle {
     /// minimized windows as icons, the Task List, Program Manager; Bevel95's other windows in the 95
     /// look, always in 16 colors.
     Win31,
+    Warp4,
+}
+
+/// Shell layout and input policy, independent of the colour scheme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Shell {
+    #[default]
+    Taskbar,
+    ProgramManager,
+    Workplace,
+}
+
+impl Shell {
+    pub const fn dock(self) -> crate::bar_place::Dock {
+        match self {
+            Self::Workplace => crate::bar_place::Dock::Top,
+            _ => crate::bar_place::Dock::Bottom,
+        }
+    }
 }
 
 impl BarStyle {
+    pub const fn shell(self) -> Shell {
+        match self {
+            Self::Win31 => Shell::ProgramManager,
+            Self::Warp4 => Shell::Workplace,
+            _ => Shell::Taskbar,
+        }
+    }
+
     /// The name in settings.txt (`bar_style`).
     pub const fn setting(self) -> &'static str {
         match self {
@@ -132,6 +159,7 @@ impl BarStyle {
             BarStyle::Seven => "7",
             BarStyle::Vista => "vista",
             BarStyle::Win31 => "win31",
+            BarStyle::Warp4 => "warp4",
         }
     }
 
@@ -142,6 +170,7 @@ impl BarStyle {
             "7" => Some(BarStyle::Seven),
             "vista" => Some(BarStyle::Vista),
             "win31" => Some(BarStyle::Win31),
+            "warp4" => Some(BarStyle::Warp4),
             _ => None,
         }
     }
@@ -149,7 +178,7 @@ impl BarStyle {
     /// Whether there is no taskbar at all (Windows 3.1, 2026-12-10): the bar's window is not shown
     /// and reserves no strip; the desktop, the Task List and Program Manager stand in for it.
     pub const fn is_bar_less(self) -> bool {
-        matches!(self, BarStyle::Win31)
+        matches!(self.shell(), Shell::ProgramManager)
     }
 
     /// The look and colors Bevel95's own windows draw in under this style: the 2000 look in True
@@ -210,7 +239,7 @@ pub const EVERY_LOOK: [(Era, BarStyle); 6] = [
     (Era::Win2000, BarStyle::Seven),
 ];
 /// Every look with Windows 3.1 first (offered once `WIN31_OFFERED`).
-pub const ALL_SEVEN_LOOKS: [(Era, BarStyle); 7] = [
+pub const ALL_LOOKS: [(Era, BarStyle); 8] = [
     (Era::Win95, BarStyle::Win31),
     (Era::Win95, BarStyle::Classic),
     (Era::Win98, BarStyle::Classic),
@@ -218,9 +247,10 @@ pub const ALL_SEVEN_LOOKS: [(Era, BarStyle); 7] = [
     (Era::Win2000, BarStyle::Xp),
     (Era::Win2000, BarStyle::Vista),
     (Era::Win2000, BarStyle::Seven),
+    (Era::Win2000, BarStyle::Warp4),
 ];
 pub const LOOKS: &[(Era, BarStyle)] = if WIN31_OFFERED {
-    &ALL_SEVEN_LOOKS
+    &ALL_LOOKS
 } else if VISTA_OFFERED {
     &EVERY_LOOK
 } else {
@@ -229,7 +259,7 @@ pub const LOOKS: &[(Era, BarStyle)] = if WIN31_OFFERED {
 
 /// The number a message between Bevel95's windows names a look by (`WM_BAR_THEME`): the five
 /// looks' old places, Vista after them, Windows 3.1 after Vista, whatever the menus show.
-const LOOK_CODES: [(Era, BarStyle); 7] = [
+const LOOK_CODES: [(Era, BarStyle); 8] = [
     (Era::Win95, BarStyle::Classic),
     (Era::Win98, BarStyle::Classic),
     (Era::Win2000, BarStyle::Classic),
@@ -237,6 +267,7 @@ const LOOK_CODES: [(Era, BarStyle); 7] = [
     (Era::Win2000, BarStyle::Seven),
     (Era::Win2000, BarStyle::Vista),
     (Era::Win95, BarStyle::Win31),
+    (Era::Win2000, BarStyle::Warp4),
 ];
 
 /// The era a style runs over: 2000 under the later styles, 95 under 3.1 (its borrowed windows),
@@ -267,6 +298,7 @@ pub const fn look_title(era: Era, style: BarStyle) -> &'static str {
         BarStyle::Seven => "Windows 7",
         BarStyle::Vista => "Windows Vista",
         BarStyle::Win31 => "Windows 3.1",
+        BarStyle::Warp4 => "OS/2 Warp 4",
         BarStyle::Classic => era.title(),
     }
 }
@@ -307,6 +339,7 @@ pub fn bar_theme(era: Era, depth: Depth, style: BarStyle) -> &'static Theme {
     match style {
         BarStyle::Classic => theme_in(era, depth),
         BarStyle::Xp => &WINXP,
+        BarStyle::Warp4 => &crate::warp::THEME,
         BarStyle::Seven => &WIN7,
         BarStyle::Vista => &WINVISTA,
         // No bar shows under 3.1; what the bar's process draws (its menus, the desktop's borrowed

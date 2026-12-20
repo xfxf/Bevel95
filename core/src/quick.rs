@@ -182,13 +182,14 @@ pub fn commands() -> Vec<Command> {
     // (Vista among them, also while the menus do not offer it yet: `theme::VISTA_OFFERED`)
     // Windows 3.1 first once it is offered (`theme::WIN31_OFFERED`, since 2026-12-10).
     let looks: &[(crate::theme::Era, BarStyle)] =
-        if crate::theme::WIN31_OFFERED { &crate::theme::ALL_SEVEN_LOOKS } else { &crate::theme::EVERY_LOOK };
+        if crate::theme::WIN31_OFFERED { &crate::theme::ALL_LOOKS } else { &crate::theme::EVERY_LOOK };
     for &(era, style) in looks {
         let (words, key) = match style {
             BarStyle::Classic => (LOOK_WORDS, era.setting()),
             BarStyle::Xp => (XP_WORDS, style.setting()),
             BarStyle::Seven => (SEVEN_WORDS, style.setting()),
             BarStyle::Vista => (VISTA_WORDS, style.setting()),
+            BarStyle::Warp4 => (&["theme", "os2", "warp4", "workplace shell"][..], style.setting()),
             BarStyle::Win31 => (WIN31_WORDS, style.setting()),
         };
         out.push(Command {
@@ -292,6 +293,7 @@ pub fn set_style(style: BarStyle) {
         BarStyle::Seven => 2,
         BarStyle::Vista => 3,
         BarStyle::Win31 => 4,
+        BarStyle::Warp4 => 5,
     };
     STYLE.store(n, std::sync::atomic::Ordering::Relaxed);
 }
@@ -303,6 +305,7 @@ pub fn style() -> BarStyle {
         2 => BarStyle::Seven,
         3 => BarStyle::Vista,
         4 => BarStyle::Win31,
+        5 => BarStyle::Warp4,
         _ => BarStyle::Classic,
     }
 }
@@ -539,6 +542,7 @@ mod tests {
                 "Windows XP look",
                 "Windows Vista look",
                 "Windows 7 look",
+                "OS/2 Warp 4 look",
                 "Size 1\u{d7}",
                 "Size 1.25\u{d7}",
                 "Size 1.5\u{d7}",

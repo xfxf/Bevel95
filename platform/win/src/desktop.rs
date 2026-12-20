@@ -1091,8 +1091,11 @@ fn selection_targets(view: &Desktop) -> Vec<Target> {
 }
 
 /// The places file: where each icon lies, Arrange Icons' order and Auto Arrange.
-fn places_file() -> std::path::PathBuf {
-    crate::log::data_dir().join("desktop.txt")
+fn places_file(shell: bevel_core::theme::Shell) -> std::path::PathBuf {
+    crate::log::data_dir().join(match shell {
+        bevel_core::theme::Shell::Workplace => "desktop-warp4.txt",
+        _ => "desktop.txt",
+    })
 }
 
 /// Whether Auto Arrange is on (the Arrange Icons menu shows a tick).
@@ -1304,7 +1307,7 @@ fn save_if_changed(view: &mut Desktop) {
     AUTO_ARRANGE.store(view.auto_arrange(), Ordering::SeqCst);
     publish_own_icons(view);
     if view.take_changed()
-        && let Err(e) = bevel_winkit::state_file::save(&places_file(), &view.places_text())
+        && let Err(e) = bevel_winkit::state_file::save(&places_file(view.shell()), &view.places_text())
         && !bevel_winkit::state_file::is_read_only(&e)
     {
         log(&format!("desktop: could not save where the icons lie: {e}"));
@@ -1453,7 +1456,7 @@ fn rebuild(hwnd: HWND, force: bool) {
         let mut borrow = c.borrow_mut();
         // From a classic look to XP's or back: another desktop with its own icons and places
         // (desktop.txt is read again for it; the old one saved every change already).
-        if borrow.as_ref().is_some_and(|st| st.look.xp != look.xp) {
+        if borrow.as_ref().is_some_and(|st| st.look.xp != look.xp || st.look.theme.bar_style.shell() != look.theme.bar_style.shell()) {
             if let Some(old) = borrow.take()
                 && old.timer.is_some()
             {
@@ -1514,14 +1517,14 @@ fn rebuild(hwnd: HWND, force: bool) {
                     crate::start_menu::own_program_target("mail.exe").is_some(),
                 );
                 // Unreadable: logged by `load`, kept as it is and not saved over.
-                if let Some(text) = bevel_winkit::state_file::load(&places_file()).text() {
+                if let Some(text) = bevel_winkit::state_file::load(&places_file(look.theme.bar_style.shell())).text() {
                     view.load_places(&text);
                     log("desktop: where the icons lie read from desktop.txt");
                 }
                 (view, None)
             }
         };
-        view.set_era(look.era);
+        view.set_shell(look.era, look.theme.bar_style.shell());
         view.set_area(area);
         if let Some(snapshot) = crate::desktop_items::take() {
             take_pending_place(&mut view);
@@ -1565,7 +1568,10 @@ fn rebuild(hwnd: HWND, force: bool) {
                 crate::pictures::needed_again(got.reading);
             }
             let read = look.picture.as_ref().and_then(|g| g.picture.as_deref());
-            let background = bevel_core::display::background_on(&look.theme, &look.background, read, &screens, size.0, size.1);
+            let background = match look.theme.bar_style.shell() {
+                bevel_core::theme::Shell::Workplace => Some(bevel_core::warp::ground(size.0,size.1)),
+                _ => bevel_core::display::background_on(&look.theme, &look.background, read, &screens, size.0, size.1),
+            };
             if background.is_some() {
                 log(&format!(
                     "desktop: its wallpaper and pattern drawn over {}x{} ({} screens) in {} ms",
@@ -2738,7 +2744,7 @@ pub unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wparam: WPARAM,
         // button may start a drag or a selection rectangle, so the mouse is held for this window.
         WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
             // SAFETY: a message to the bar (a stale handle just fails).
-            unsafe { PostMessageW(BAR_HWND.load(Ordering::SeqCst) as HWND, WM_DESKTOP_PRESS.id(), 0, 0) };
+            unsafe { PostMessageW(BAR_HWND.load(Ordering::SeqCst) as HWND, WM_DESKTOP_PRESS.id(), usize::from(msg == WM_MBUTTONDOWN), 0) };
             if msg == WM_MBUTTONDOWN {
                 return 0;
             }

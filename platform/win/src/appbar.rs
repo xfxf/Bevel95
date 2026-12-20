@@ -40,7 +40,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use bevel_core::taskbar_record::{LOOK_WAITS, RESTORE_WAITS, Waits};
 use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::UI::Shell::{
-    ABE_BOTTOM, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_WINDOWPOSCHANGED, APPBARDATA, SHAppBarMessage,
+    ABE_TOP, ABE_BOTTOM, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_WINDOWPOSCHANGED, APPBARDATA, SHAppBarMessage,
 };
 
 fn data(hwnd: HWND) -> APPBARDATA {
@@ -295,10 +295,16 @@ pub fn remove_proven(hwnd: HWND) {
 /// registered, or the caller asks `afresh` (`bar::reposition_anew`, the look's Reassert). Otherwise
 /// nothing is sent and the window goes where Windows put it then; while the same strip's pair is on
 /// its way (the work area's WM_SETTINGCHANGE inside its ABM_SETPOS), to the strip asked for.
-pub fn reserve(hwnd: HWND, callback: u32, monitor: RECT, height: i32, afresh: bool) -> RECT {
+#[cfg(test)]
+fn reserve(hwnd: HWND, callback: u32, monitor: RECT, height: i32, afresh: bool) -> RECT {
+    reserve_at(hwnd, callback, monitor, height, afresh, Dock::Bottom)
+}
+
+use bevel_core::bar_place::Dock;
+pub fn reserve_at(hwnd: HWND, callback: u32, monitor: RECT, height: i32, afresh: bool, dock: Dock) -> RECT {
     let registered = REGISTERED.load(Ordering::SeqCst);
     if !afresh && registered && !owed() {
-        let asked = asked_for(monitor, height);
+        let asked = asked_for(monitor, height, dock);
         if let Some((_, got)) = TAKEN.with(std::cell::Cell::get).filter(|(taken, _)| *taken == asked) {
             return rect_of(got);
         }
@@ -309,7 +315,7 @@ pub fn reserve(hwnd: HWND, callback: u32, monitor: RECT, height: i32, afresh: bo
     if !registered {
         register(hwnd, callback);
     }
-    place(hwnd, monitor, height)
+    place_at(hwnd, monitor, height, dock)
 }
 
 /// Windows told the bar that the appbars' places changed (ABN_POSCHANGED: another program's appbar
@@ -341,7 +347,10 @@ pub fn take_notice() -> bool {
 }
 
 /// The strip `height` pixels tall at the bottom of `monitor`, as asked of Windows.
-fn asked_for(monitor: RECT, height: i32) -> Asked {
+fn asked_for(monitor: RECT, height: i32, dock: Dock) -> Asked {
+    if dock == Dock::Top {
+        return Asked { monitor: corners(monitor), edge: ABE_TOP, strip: [monitor.left, monitor.top, monitor.right, monitor.top + height] };
+    }
     let edges = bevel_core::start_failure::Edges { left: monitor.left, top: monitor.top, right: monitor.right, bottom: monitor.bottom };
     let s = bevel_core::bar_place::strip(edges, height);
     Asked { monitor: corners(monitor), edge: ABE_BOTTOM, strip: [s.left, s.top, s.right, s.bottom] }
@@ -356,24 +365,33 @@ fn asked_for(monitor: RECT, height: i32) -> Asked {
 /// aside: never a query without its setting. When Explorer's taskbar window does not answer or the
 /// stand-in cannot step aside, neither goes out (Windows keeps the strip it has), the pair is owed,
 /// and the strip asked for is returned.
-pub fn place(hwnd: HWND, monitor: RECT, height: i32) -> RECT {
+#[cfg(test)]
+fn place(hwnd: HWND, monitor: RECT, height: i32) -> RECT {
+    place_at(hwnd, monitor, height, Dock::Bottom)
+}
+
+fn place_at(hwnd: HWND, monitor: RECT, height: i32, dock: Dock) -> RECT {
     let mut abd = data(hwnd);
-    abd.uEdge = ABE_BOTTOM;
-    let asked = asked_for(monitor, height);
+    let asked = asked_for(monitor, height, dock);
+    abd.uEdge = asked.edge;
     abd.rc = rect_of(asked.strip);
     let shell = SHELL.with(std::cell::Cell::get);
     // Until the pair is back, this strip is on its way (an inner placing asks it again).
     let outer = IN_FLIGHT.with(|f| f.replace(Some(asked)));
     let pair = to_explorer(shell, || {
         let queried = (shell.send)(ABM_QUERYPOS, &mut abd);
-        abd.rc.top = abd.rc.bottom - height;
+        let y = dock.y(abd.rc.top, abd.rc.bottom, height, height);
+        abd.rc.top = y;
+        abd.rc.bottom = y + height;
         let set = (shell.send)(ABM_SETPOS, &mut abd);
         (queried, set)
     });
     IN_FLIGHT.with(|f| f.set(outer));
     let Some((queried, set)) = pair else {
         TAKEN.with(|t| t.set(None));
-        abd.rc.top = abd.rc.bottom - height;
+        let y = dock.y(abd.rc.top, abd.rc.bottom, height, height);
+        abd.rc.top = y;
+        abd.rc.bottom = y + height;
         return abd.rc;
     };
     // Both went out: the reservation is whole when the bar is registered; else (its ABM_NEW skipped)

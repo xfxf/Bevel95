@@ -44,7 +44,7 @@ fn shortcuts_arrows_and_access_keys_fit_the_translated_menus() {
     for lang in Language::TRANSLATED {
         with_metrics(lang, || {
             assert!(tr(tray_icon::TOOLTIP).encode_utf16().count() < 128);
-            for (era, style) in theme::ALL_SEVEN_LOOKS {
+            for (era, style) in theme::ALL_LOOKS {
                 if style.is_bar_less() {
                     continue;
                 }

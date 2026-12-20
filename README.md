@@ -43,6 +43,19 @@ Bevel95 is an art project for nostalgia / educational purposes only. It is not a
 - **Does not change ANY system files.** Draws over your screen only. **Ctrl+Win+T** toggles it off.
 - It's more faithful pixel perfect than any other theming method. Try to spot a difference!
 
+### OS/2 Warp 4
+
+Choose **OS/2 Warp 4** in Settings > Theme. WarpCenter reserves the top of the main screen.
+Use **OS/2 > Programs** for installed applications, the window button or a middle click on the
+desktop for the Window List, and the tray button for System, Applications, Desktop or My shortcuts.
+The last menu uses the Quick Launch folder. Right-click WarpCenter for properties or to change
+themes. Right-click the desktop to create, sort or arrange objects. A shadow is a Windows shortcut.
+Lockup uses Windows lock and Shut down opens the confirmation dialog.
+
+This is a visual adaptation of the Workplace Shell. Drives, folders, the Shredder and programs use
+the host file system, Recycle Bin and Windows applications. The trays have preset layouts and the
+artwork and fonts approximate the originals. OS/2 applications and WPS object classes are not emulated.
+
 # Modern Features
 
 - Find program and settings fast with **"Quick Search"** (Win key).

@@ -115,6 +115,7 @@ pub mod update;
 pub mod volume;
 pub mod web;
 pub mod welcome;
+pub mod warp;
 pub mod win31;
 pub mod window;
 pub mod window_icons;

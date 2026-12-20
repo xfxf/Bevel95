@@ -77,6 +77,7 @@ const WM_MENU_GLASS: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP +
 /// What a menu is for, which decides what choosing an entry does.
 #[derive(Clone, Debug)]
 pub enum Kind {
+    Panel(crate::workplace::Panel, bool),
     /// The bar's right-click menu: entries are `bar_menu` entries (first: right-clicked on the
     /// clock, so it starts with Adjust Date/Time; second: a newer version was known when it
     /// opened, so it starts with "Updated version available!", brief 125; third: under the 7
@@ -257,7 +258,7 @@ fn mark_first_frame(hwnd: HWND, event: FrameEvent) {
 
 impl Popup {
     pub fn is_start(&self) -> bool {
-        matches!(self.kind, Kind::Start | Kind::XpStart(..) | Kind::SevenStart(..))
+        matches!(self.kind, Kind::Panel(_,true) | Kind::Start | Kind::XpStart(..) | Kind::SevenStart(..))
     }
 
     /// Windows 2000's Quick Launch list (its "»" is drawn pushed in while it is open).
@@ -514,6 +515,7 @@ static DESKTOP_UNDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 /// Opens the right-click menu of Bevel95's desktop for a click at screen point (x, y).
 pub fn open_desktop_menu(bar: HWND, x: i32, y: i32) {
+    if crate::workplace::active(){return crate::workplace::context(bar,x,y,None);}
     let Some(era) = with_app(|app| app.era) else {
         return;
     };
@@ -528,6 +530,7 @@ pub fn open_desktop_menu(bar: HWND, x: i32, y: i32) {
 /// Opens the menu on the selected desktop icons (`desktop::targets_of(ticket)`) for a click at
 /// screen point (x, y).
 pub fn open_desktop_item_menu(bar: HWND, x: i32, y: i32, ticket: u32) {
+    if crate::workplace::active(){return crate::workplace::context(bar,x,y,Some(ticket));}
     let Some(era) = with_app(|app| app.era) else {
         return;
     };
@@ -571,6 +574,7 @@ pub fn window_list_open() -> Option<Vec<u64>> {
 /// Opens the Start menu above the Start button. Opened from the keyboard, Windows 2000 also
 /// underlines the access keys (Windows 95 and 98 always do).
 pub fn open_start(bar: HWND, by_keyboard: bool) {
+    if crate::workplace::active(){return crate::workplace::open(bar,bevel_core::warp::Tool::Menu);}
     // The keyboard hook posts a separate command. Keep the click distribution mouse-only.
     let input = if by_keyboard { None } else { perf::input_start() };
     let Some((era, opts, small, button, shown, seven)) = with_app(|app| {
@@ -799,6 +803,15 @@ fn seven_look(kind: &Kind, style: MenuStyle, menu: &mut Menu) -> MenuStyle {
     };
     menu.seven_dpi = Some(dpi);
     seven
+}
+
+pub fn panel(bar:HWND,p:crate::workplace::Panel,x:i32,y:i32,start:bool) {
+    let menu=p.menu();
+    open_root(bar,Kind::Panel(p,start),menu,MenuStyle::Popup,At::Point(x,y));
+}
+
+pub fn programs(bar:HWND,menu:Menu,x:i32,y:i32) {
+    open_root(bar,Kind::Folder(Tree::Programs,Vec::new()),menu,MenuStyle::Cascade,At::Point(x,y));
 }
 
 fn open_root(bar: HWND, kind: Kind, menu: Menu, style: MenuStyle, at: At) {
@@ -1048,6 +1061,11 @@ fn submenu_of(level: usize, index: usize) -> Option<(Kind, Menu, MenuStyle)> {
         // in XP's own look, every level.
         let xp_cascade = matches!(parent.kind, Kind::XpStart(..)) || parent.style == MenuStyle::XpCascade;
         let want = match &parent.kind {
+            Kind::Panel(p,_) => match p.command(index)? {
+                crate::workplace::Command::Child(child)=>Want::Ready(Kind::Panel(child.clone(),false),child.menu(),MenuStyle::Popup),
+                crate::workplace::Command::Programs=>Want::Folder(Tree::Programs,Vec::new(),app.start_programs.clone()),
+                _=>return None,
+            },
             Kind::BarMenu(clock, newer, seven) if bar_menu::entry_in(app.era, *clock, *newer, *seven, index) == Some(BarEntry::Bevel95) => {
                 let own = bar_menu::Own { desktop: app.desktop, desktop_key: crate::bar::desktop_key(), find_key: app.windows_key == bevel_core::config::WindowsKey::Find };
                 Want::Ready(Kind::BarOwn(own), bar_menu::own_menu_in(own, app.bar_style), MenuStyle::Popup)
@@ -1851,6 +1869,8 @@ fn deepest() -> Option<usize> {
 
 /// What choosing an entry of a menu does, beyond opening a submenu.
 enum Action {
+    Tool(bevel_core::warp::Tool),
+    Tray(usize),
     /// A command of the bar's menu; true if Shift was held.
     BarCommand(BarCommand, bool),
     /// The Theme menu's entry (`bevel_core::theme::LOOKS`).
@@ -1902,6 +1922,19 @@ fn choose(level: usize, index: usize) {
         return;
     }
     let action = match kind {
+        Kind::Panel(p,_) => {
+            use crate::workplace::Command as C;
+            match p.command(index) {
+                Some(C::Bar(c))=> Action::BarCommand(*c,false),
+                Some(C::Desktop(c,t))=>Action::Desktop(*c,*t),
+                Some(C::Theme(i))=>Action::Theme(*i),
+                Some(C::Window(id))=>Action::Window(*id),
+                Some(C::Shortcut(target))=>Action::Open(target.clone()),
+                Some(C::Tray(i))=>Action::Tray(*i),
+                Some(C::Tool(t))=>Action::Tool(*t),
+                _=>return,
+            }
+        }
         Kind::BarMenu(..) | Kind::BarOwn(_) => {
             let entry = match kind {
                 Kind::BarMenu(clock, newer, seven) => bar_menu::entry_in(era, clock, newer, seven, index),
@@ -2191,6 +2224,8 @@ fn choose(level: usize, index: usize) {
     let bar = BAR_HWND.load(Ordering::SeqCst) as HWND;
     match action {
         // A bar command: close (focus back where it was), then let the bar carry it out.
+        Action::Tray(i)=>{close(true);crate::workplace::select(i);}
+        Action::Tool(t)=>{close(true);crate::workplace::open(bar,t);}
         Action::BarCommand(command, shift) => {
             close(true);
             // SAFETY: posting to our own bar window.

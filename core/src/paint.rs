@@ -35,6 +35,7 @@ pub enum ScrollArrow {
 /// Everything the bar shows.
 #[derive(Clone, Debug, Default)]
 pub struct Bar {
+    pub center: crate::warp::State,
     pub start_pressed: bool,
     pub tasks: Vec<Task>,
     /// The notification icons, left to right (`None`: a program gave no picture; its slot
@@ -155,7 +156,7 @@ pub fn live_icon_boxes(theme: &Theme, fonts: &Fonts, width: i32, bar: &Bar) -> V
         crate::theme::BarStyle::Seven => crate::seven_bar::live_icon_boxes(fonts, width, bar),
         crate::theme::BarStyle::Vista => crate::vista::live_icon_boxes(fonts, width, bar),
         // 3.1 has no bar (its theme is the 95 look's in 16 colors, `theme::bar_theme`).
-        crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => Vec::new(),
+        crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 | crate::theme::BarStyle::Warp4 => Vec::new(),
     }
 }
 
@@ -188,6 +189,7 @@ pub fn bar_layout(theme: &Theme, fonts: &Fonts, width: i32, bar: &Bar) -> BarLay
         crate::theme::BarStyle::Xp => return crate::xp::bar_layout(theme, fonts, width, bar),
         crate::theme::BarStyle::Seven => return crate::seven_bar::bar_layout(fonts, width, bar),
         crate::theme::BarStyle::Vista => return crate::vista::bar_layout(fonts, width, bar),
+        crate::theme::BarStyle::Warp4 => return crate::warp::Center::new(width,bar.tray.len(),bar.center.tray).layout,
         crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => {}
     }
     let _layout = crate::perf::layout_pass();
@@ -203,6 +205,7 @@ pub fn paint_bar(fb: &mut Framebuffer, theme: &Theme, fonts: &Fonts, bar: &Bar) 
         crate::theme::BarStyle::Xp => return crate::xp::paint_bar(fb, theme, fonts, bar),
         crate::theme::BarStyle::Seven => return crate::seven_bar::paint_bar(fb, fonts, bar),
         crate::theme::BarStyle::Vista => return crate::vista::paint_bar(fb, fonts, bar),
+        crate::theme::BarStyle::Warp4 => return crate::warp::paint(fb,fonts,bar,bar.center),
         crate::theme::BarStyle::Classic | crate::theme::BarStyle::Win31 => {}
     }
     let c = &theme.colors;

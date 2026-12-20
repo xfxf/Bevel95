@@ -555,6 +555,7 @@ pub struct Desktop {
     /// `XP_CELL`), painted by `crate::xp_desktop`. Its arrangement is kept apart from the classic
     /// looks' in desktop.txt (its lines begin with "xp ").
     xp: bool,
+    shell: crate::theme::Shell,
     /// In Windows XP's folder window (`folder::FolderWindow::set_xp`): XP's own icons for the
     /// places, folders, drives and the kinds XP's survey proved (`xp_icons`), selected as XP
     /// tinted them (half the selection colour).
@@ -777,6 +778,7 @@ impl Desktop {
             newcomer_arranged: [false; NEWCOMERS.len()],
             newcomer_shown: [false; NEWCOMERS.len()],
             xp: false,
+            shell: Default::default(),
             xp_window: false,
             tile_heads: Vec::new(),
             other_lines: Vec::new(),
@@ -795,6 +797,11 @@ impl Desktop {
     /// icons).
     fn with_own(&self, files: Vec<Item>) -> Vec<Item> {
         let on = |s: &System| !self.taken_off.contains(s.id());
+        if self.shell == crate::theme::Shell::Workplace && self.host == Host::Desktop {
+            return crate::warp::OBJECTS.iter().map(|&(s,name,_)|Item {
+                name: name.into(), ..Item::system_in(s,self.era)
+            }).chain(files).collect();
+        }
         if self.xp && self.host == Host::Desktop {
             // XP's own icons, the Internet icon while its program is there; no newcomers.
             let ie = newcomer_index(System::InternetExplorer).is_some_and(|k| self.newcomer_shown[k]);
@@ -1387,7 +1394,14 @@ impl Desktop {
 
     /// Changes the look: its own icons and their order (the owner's items stay).
     pub fn set_era(&mut self, era: Era) {
-        if era != self.era {
+        self.set_shell(era,self.shell);
+    }
+
+    pub fn shell(&self) -> crate::theme::Shell { self.shell }
+
+    pub fn set_shell(&mut self, era: Era, shell: crate::theme::Shell) {
+        if era != self.era || shell != self.shell {
+            self.shell = shell;
             let files = self.files();
             self.era = era;
             let items = self.with_own(files);
@@ -2802,6 +2816,7 @@ impl Desktop {
             _ => None,
         };
         let mut icon = match &item.picture {
+            Picture::System(s) if self.shell == crate::theme::Shell::Workplace => crate::warp::object(*s,selected),
             Picture::System(s) => system_picture(self.era, *s, self.recycle_full, selected, highlight)?,
             Picture::Folder => art(Art::Folder)?,
             Picture::Art(a) => art(*a)?,

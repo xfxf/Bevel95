@@ -235,7 +235,7 @@ pub fn seven_network(n: &Network, px: i32) -> Icon {
 pub fn network_shown(style: crate::theme::BarStyle, n: &Network) -> (bool, bool, bool, bool, u8) {
     use crate::theme::BarStyle;
     match style {
-        BarStyle::Classic | BarStyle::Win31 => (n.connected, n.sending, n.receiving, false, 0),
+        BarStyle::Classic | BarStyle::Win31 | BarStyle::Warp4 => (n.connected, n.sending, n.receiving, false, 0),
         BarStyle::Xp => (n.connected, n.sending, n.receiving, is_cable(n), 0),
         BarStyle::Seven | BarStyle::Vista => {
             let cable = is_cable(n);

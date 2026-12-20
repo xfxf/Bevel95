@@ -112,7 +112,11 @@ fn for_settings(settings: &config::Config, scale: Scale) -> Look {
     bevel_core::aero_controls::set_smooth_letters(settings.seven_smooth_letters, settings.vista_smooth_letters);
     let mut look = for_look(settings.era, settings.colors, scale);
     apply_palette(&mut look, settings);
-    if xp_frame(settings.bar_style) { Look { theme: theme::WINXP_DIALOGS, ..look } } else { look }
+    match settings.bar_style {
+        style if xp_frame(style) => Look { theme: theme::WINXP_DIALOGS, ..look },
+        theme::BarStyle::Warp4 => Look { theme: bevel_core::warp::THEME, ..look },
+        _ => look,
+    }
 }
 
 fn apply_palette(look: &mut Look, settings: &config::Config) {

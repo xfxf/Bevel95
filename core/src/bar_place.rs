@@ -27,6 +27,19 @@
 
 use crate::start_failure::Edges;
 
+/// The coordinate of a sliding bar, including screens above the primary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Dock { Top, #[default] Bottom }
+
+impl Dock {
+    pub fn y(self, top: i32, bottom: i32, height: i32, visible: i32) -> i32 {
+        match self {
+            Self::Top => top + visible - height,
+            Self::Bottom => bottom - visible,
+        }
+    }
+}
+
 /// Ticks of 100 ms between two looks while nothing changes: 3 s.
 pub const CHECK_TICKS: u32 = 30;
 /// Ticks after a change of the bar's place (a look, a size, a screen, Explorer's restart) before

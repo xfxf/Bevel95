@@ -31,6 +31,7 @@ pub fn style_now(style: BarStyle) {
         // Windows 3.1 (2026-12-10): a failure under it starts the next run with the classic bar,
         // so nobody is left without a taskbar.
         BarStyle::Win31 => 4,
+        BarStyle::Warp4 => 5,
     };
     STYLE_NOW.store(n, Ordering::SeqCst);
 }
@@ -42,6 +43,7 @@ pub fn bar_failed() {
         2 => BarStyle::Seven.setting(),
         3 => BarStyle::Vista.setting(),
         4 => BarStyle::Win31.setting(),
+        5 => BarStyle::Warp4.setting(),
         _ => return,
     };
     let _ = bevel_winkit::state_file::write_whole(&path(), format!("{word}\n").as_bytes());

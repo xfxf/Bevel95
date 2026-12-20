@@ -393,6 +393,7 @@ pub enum Part {
     LookVista,
     /// Windows 3.1: no taskbar, Program Manager and the 3.1 desktop (offered since 2026-12-10).
     LookWin31,
+    LookWarp4,
     /// Bevel95 Settings, General page: the drop-down list of the sizes (every size the menus
     /// offer, `MENU_SCALES`) and the one of how a size between whole numbers is drawn
     /// (`Way::ALL`; usable only at such a size); one stop each for the keyboard.
@@ -684,6 +685,7 @@ fn label_of(era: Era, part: Part) -> Option<String> {
         Part::LookXp => Some("Windows &XP".to_string()),
         Part::LookSeven => Some("Windows &7".to_string()),
         Part::LookVista => Some("Windows &Vista".to_string()),
+        Part::LookWarp4 => Some("OS/2 &Warp 4".to_string()),
         Part::LookWin31 => Some("Windows &3.1".to_string()),
         Part::LookList => Some(LOOK_LIST_LABEL.to_string()),
         Part::LanguageList => Some(tr("La&nguage:").to_string()),
@@ -1201,7 +1203,7 @@ impl Properties {
                 *b = !*b;
             }
             // A look, as the Look list's entry for it.
-            look @ (Part::Look(_) | Part::LookXp | Part::LookSeven | Part::LookVista | Part::LookWin31) => set_look(v, look),
+            look @ (Part::Look(_) | Part::LookXp | Part::LookSeven | Part::LookVista | Part::LookWin31 | Part::LookWarp4) => set_look(v, look),
             Part::XpDrawn(up) => v.xp_upscaled = up,
             Part::SevenDrawn(up) if v.bar_style == BarStyle::Vista => v.vista_upscaled = up,
             Part::SevenLetters(smooth) if v.bar_style == BarStyle::Vista => v.vista_smooth_letters = smooth,
@@ -1462,7 +1464,7 @@ fn setting_value(start: &mut StartOptions, s: Setting) -> Option<&mut bool> {
 pub fn look_parts() -> Vec<Part> {
     let first: &[Part] = if crate::theme::WIN31_OFFERED { &[Part::LookWin31] } else { &[] };
     let later: &[Part] = if crate::theme::VISTA_OFFERED { &[Part::LookXp, Part::LookVista, Part::LookSeven] } else { &[Part::LookXp, Part::LookSeven] };
-    first.iter().copied().chain(Era::ALL.iter().map(|&e| Part::Look(e))).chain(later.iter().copied()).collect()
+    first.iter().copied().chain(Era::ALL.iter().map(|&e| Part::Look(e))).chain(later.iter().copied()).chain([Part::LookWarp4]).collect()
 }
 
 /// Look `look` (one of `look_parts`) chosen: its era and bar style.
@@ -1473,6 +1475,7 @@ fn set_look(v: &mut Values, look: Part) {
         Part::LookSeven => (Era::Win2000, BarStyle::Seven),
         Part::LookVista => (Era::Win2000, BarStyle::Vista),
         // Windows 3.1 runs over the 95 look (`theme::era_under`), as its Theme entry has it.
+        Part::LookWarp4 => (Era::Win2000, BarStyle::Warp4),
         Part::LookWin31 => (Era::Win95, BarStyle::Win31),
         _ => (v.era, v.bar_style),
     };
@@ -1481,6 +1484,7 @@ fn set_look(v: &mut Values, look: Part) {
 /// The Look list's chosen entry for `values`.
 fn look_part(values: &Values) -> Part {
     match values.bar_style {
+        crate::theme::BarStyle::Warp4 => Part::LookWarp4,
         crate::theme::BarStyle::Xp => Part::LookXp,
         crate::theme::BarStyle::Seven => Part::LookSeven,
         crate::theme::BarStyle::Vista => Part::LookVista,
@@ -4018,7 +4022,7 @@ mod tests {
         let p = Properties::new(Sheet::Bevel95, Era::Win95, values());
         assert_eq!(
             p.choices(Part::LookList),
-            ["Windows 3.1", "Windows 95", "Windows 98", "Windows 2000", "Windows XP", "Windows Vista", "Windows 7"]
+            ["Windows 3.1", "Windows 95", "Windows 98", "Windows 2000", "Windows XP", "Windows Vista", "Windows 7", "OS/2 Warp 4"]
         );
         assert_eq!((p.list_chosen(Part::LookList), p.list_text(Part::LookList).as_str()), (Some(1), "Windows 95"));
         let mut w = PropertiesWindow::new(Properties::new(Sheet::Bevel95, Era::Win95, values()), &fonts);
@@ -4028,7 +4032,7 @@ mod tests {
         kit::Form::key(&mut w, Key::Down, Mods::default());
         assert_eq!((w.props.values.era, w.props.values.bar_style, w.props.changed), (Era::Win98, BarStyle::Classic, true));
         kit::Form::key(&mut w, Key::End, Mods::default());
-        assert_eq!((w.props.values.era, w.props.values.bar_style), (Era::Win2000, BarStyle::Seven));
+        assert_eq!((w.props.values.era, w.props.values.bar_style), (Era::Win2000, BarStyle::Warp4));
         kit::Form::key(&mut w, Key::Home, Mods::default());
         assert_eq!(w.props.values.bar_style, BarStyle::Win31);
         // F4 opens it on the chosen entry; Down moves the highlight only; Enter takes it.
@@ -4066,7 +4070,7 @@ mod tests {
     fn the_language_access_key_alone_reaches_the_list_in_each_look() {
         let font = one_glyph_font();
         let fonts = Fonts { regular: &font, bold: &font };
-        for (era, bar_style) in crate::theme::ALL_SEVEN_LOOKS {
+        for (era, bar_style) in crate::theme::ALL_LOOKS {
             for language in [Language::En].into_iter().chain(Language::TRANSLATED) {
                 crate::language::with_language(language, || {
                     let mut p = Properties::new(Sheet::Bevel95, era, Values { era, bar_style, ..values() });
@@ -4130,7 +4134,7 @@ mod tests {
     fn the_language_field_and_its_open_list_fit_every_look() {
         use crate::theme;
         let list = Part::LanguageList;
-        for (era, style) in theme::ALL_SEVEN_LOOKS {
+        for (era, style) in theme::ALL_LOOKS {
             let theme = match style {
                 BarStyle::Seven => &theme::WIN7_DIALOGS,
                 BarStyle::Vista => &theme::VISTA_DIALOGS,
